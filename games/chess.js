@@ -115,10 +115,18 @@ export function chooseMove(position, depth=3) {
   search(position, depth, -Infinity, Infinity)
   return choice
 }
-export default function chess({rect, dot, label, status, end, tone}, solo) {
+// Local vector silhouettes stay legible on platforms without chess glyphs.
+const crowns = {
+  k: 'M-13 -4Q-28 -20 -15 -20Q-7 -20 0 -11Q7 -20 15 -20Q28 -20 13 -4Z M-3 -12V-21H-8V-26H-3V-31H3V-26H8V-21H3V-12Z',
+  q: 'M-14 -4L-21 -21L-10 -13L-11 -26L-4 -14L0 -28L5 -14L11 -26L10 -13L21 -21L14 -4Z',
+  b: 'M-11 -4Q-23 -14 0 -27Q4 -25 7 -22L-1 -12L10 -19Q18 -10 11 -4Z',
+  n: 'M-18 17Q-21 -3 -13 -16Q-9 -23 3 -24L9 -29L10 -19L22 -5L17 3L6 -2L4 1L15 17Z',
+  r: 'M-14 -4L-19 -10V-24H-11V-17H-5V-24H5V-17H11V-24H19V-10L14 -4Z',
+  p: 'M-6 -3A11 11 0 1 1 6 -3Z'
+}
+export default function chess({c, rect, dot, label, status, end, effect}, solo) {
   let s=initial(), selected=-1, options=[], previous=[], promote=-1
   const seen = new Map()
-  const glyphs = { k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟' }
   function announce() {
     const canPass = s.ep>=0 && s.board.some((p,i) => p.toLowerCase()==='p' && legal(s,i).includes(s.ep))
     const key = [s.board.join(''),s.turn,s.rights,canPass?s.ep:-1].join('/')
@@ -129,11 +137,12 @@ export default function chess({rect, dot, label, status, end, tone}, solo) {
   }
   announce()
   function play(to, choice) {
+    const capture = s.board[to]!=='.' || (s.board[selected].toLowerCase()==='p' && to===s.ep)
     previous = [selected,to]
     s = move(s,selected,to,choice)
     selected = promote = -1
     options = []
-    tone(300,200)
+    effect?.(check(s,s.turn) ? 'check' : capture ? 'capture' : 'chess')
     announce()
   }
   function tap(x,y) {
@@ -168,32 +177,81 @@ export default function chess({rect, dot, label, status, end, tone}, solo) {
       if (inside(cursor%8+dx,row(cursor)+dy)) cursor+=dx+8*dy
     }
   }
+  function pieceAt(piece,x,y,size=1) {
+    const p = piece.toLowerCase(), white = side(piece)===1
+    const ink = white ? '#552f23' : '#0c1125'
+    const gold = white ? '#bb782c' : '#ffcc66'
+    c.save()
+    c.translate(x,y)
+    c.scale(size,size)
+    if (p==='p') c.scale(.88,.88)
+    const body = c.createLinearGradient(-21,0,21,0)
+    const stops = white ? ['#d8913e','#fff1bf','#fffef2','#f9d688','#c5802d'] : ['#162039','#4c617e','#252f50','#10162e','#353664']
+    stops.forEach((color,i)=>body.addColorStop(i/4,color))
+    c.lineJoin='round'
+    function carve(path) {
+      const shape = new Path2D(path)
+      c.strokeStyle=ink
+      c.lineWidth=3
+      c.stroke(shape)
+      c.fillStyle=body
+      c.fill(shape)
+    }
+    c.beginPath()
+    c.ellipse(1,25,25,6,0,0,Math.PI*2)
+    c.fillStyle='#151d2f55'
+    c.fill()
+    if (p!=='n') carve('M-17 17Q-8 8 -10 -3H10Q8 8 17 17Z')
+    carve(crowns[p])
+    if (p==='n') {
+      dot(8,-14,2.1,gold)
+      for (let i=0;i<3;i++) rect(-17-i,-8+i*6,7,2,gold,1)
+    } else {
+      rect(-14,-5,28,6,ink,3)
+      rect(-13,-4,26,3,gold,2)
+    }
+    if (p==='q') for (const i of [-2,-1,0,1,2]) dot(i*10,-28+i*i*1.7,2.7,gold)
+    if (p==='b') dot(0,-27,3.5,gold)
+    if (p==='p') dot(-4,-18,2.4,'#ffffffb0')
+    carve('M-22 25V21L-17 16H17L22 21V25Z')
+    rect(-18,17,36,2,gold,1)
+    c.restore()
+  }
   function draw() {
+    const checked = check(s,s.turn)
     s.board.forEach((piece,i) => {
       const x = i%8*75, y = row(i)*75
-      let color = (i+row(i))%2 ? '#657ab1' : '#c5d7f5'
-      if (previous.includes(i)) color = '#a6c68a'
-      if (i===selected) color = '#c1ff55'
-      rect(x,y,75,75,color)
-      if (options.includes(i)) dot(x+37.5,y+37.5,piece==='.'?10:35,'#224b78a3')
-      if (piece!=='.') {
-        const symbol = glyphs[piece.toLowerCase()]
-        label(symbol,x+37,y+42,64,'#172042','Georgia, serif')
-        if (side(piece)===1) label(symbol,x+37,y+39,61,'#fffdf6','Georgia, serif')
+      const dark = (i+row(i))%2
+      const finish = c.createLinearGradient(x,y,x+45,y+75)
+      finish.addColorStop(0,dark?'#448888':'#fff4d3')
+      finish.addColorStop(1,dark?'#21575e':'#e8bc87')
+      rect(x,y,75,75,finish)
+      rect(x,y,75,2,'#ffffff24')
+      rect(x,y+73,75,2,'#321f3c26')
+      if (previous.includes(i)) rect(x,y,75,75,'#f7db52a6')
+      if (i===selected) rect(x,y,75,75,'#c4f65a')
+      if (checked && piece===(s.turn===1?'K':'k')) rect(x,y,75,75,'#ed5264')
+      const axis = dark ? '#ffeed8' : '#286165'
+      if (i%8===0) label(8-row(i),8,y+10,16,axis)
+      if (row(i)===7) label('abcdefgh'[i%8],x+67,y+65,16,axis)
+      if (options.includes(i)) {
+        dot(x+37.5,y+37.5,piece==='.'?12:35,'#123c4bb5')
+        dot(x+37.5,y+37.5,piece==='.'?7:32,piece==='.'?'#adfb8e':'#f77e66')
       }
+      if (piece!=='.') pieceAt(piece,x+37.5,y+37.5)
     })
     if (cursor>=0) {
       const x=cursor%8*75, y=row(cursor)*75
-      for (const offset of [0,70]) {
-        rect(x+offset,y,5,75,'#5e0d83')
-        rect(x,y+offset,75,5,'#5e0d83')
-      }
+      c.strokeStyle='#482975'
+      c.lineWidth=5
+      c.strokeRect(x+3,y+3,69,69)
     }
     if (promote>=0) {
       rect(0,0,600,600,'#11142dbb')
-      rect(60,240,480,120,'#fbf4d6',12)
+      label('Choose a piece',300,212,37)
+      rect(58,238,484,124,'#fbf4d6',12)
       rect(60+option*120,240,120,120,'#bbff6e',12)
-      ;[...'qrbn'].forEach((p,i)=>label(glyphs[p],120+i*120,300,75,'#172042','Georgia, serif'))
+      ;[...'qrbn'].forEach((p,i)=>pieceAt(s.turn===1?p.toUpperCase():p,120+i*120,300,1.4))
     }
   }
   function think() {

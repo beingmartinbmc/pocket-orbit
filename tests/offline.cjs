@@ -2,10 +2,28 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const url = process.argv[2] || 'http://127.0.0.1:4178/pocket-orbit/'
-const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','dash','hop']
+const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop']
 
 async function verify(browser) {
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true})
+  // Observe samples at the real Web Audio output, even on a headless runner.
+  await context.addInitScript(() => {
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (target, ...args) {
+      if (target === this.context.destination) {
+        const meter = this.context.createAnalyser()
+        meter.fftSize = 8192
+        connect.call(this, meter)
+        const data = new Float32Array(meter.fftSize)
+        window.hasSound = () => {
+          meter.getFloatTimeDomainData(data)
+          return data.some(sample => Math.abs(sample) > .001)
+        }
+        setInterval(() => { if (window.hasSound()) window.heardSound = true },25)
+      }
+      return connect.call(this, target, ...args)
+    }
+  })
   const errors = []
   context.on('page', page => {
     page.on('pageerror', error => errors.push(error.message))
@@ -16,6 +34,7 @@ async function verify(browser) {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await page.waitForFunction(() => document.querySelector('#progress').textContent.startsWith('0 of 8'))
   assert.equal(await page.locator('article').count(),8)
+  assert.equal(await page.getAttribute('#sound','aria-pressed'),'true')
   await page.tap('#play')
   await page.waitForSelector('#stored.ready')
   await page.waitForSelector('#start')
@@ -67,15 +86,35 @@ async function verify(browser) {
       await tap(300,560)
       assert.match(await tab.textContent('#status'),/Blue/)
     } else {
-      await tap(300,380)
-      await tab.keyboard.press('ArrowRight')
-      await tab.waitForTimeout(160)
+      if (id==='meet') {
+        await tap(120,180)
+        await tap(120,565)
+        assert.match(await tab.textContent('#status'), /100 m sprint/)
+      } else if (id==='sugar') {
+        await tap(48,48)
+        await tap(120,48)
+      } else if (id==='switchback') {
+        await tab.waitForFunction(() => window.hasSound?.())
+        await tab.tap('#sound')
+        await tab.waitForTimeout(280)
+        assert.equal(await tab.evaluate(() => window.hasSound()),false,'mute stops engine')
+        await tab.setViewportSize({width:844,height:390})
+        await tab.tap('#game-sound')
+        await tab.waitForFunction(() => window.hasSound?.())
+      } else {
+        await tap(300,380)
+        await tab.keyboard.press('ArrowRight')
+      }
+      await tab.waitForFunction(() => window.heardSound)
       await tab.tap('#pause')
       assert.equal(await tab.textContent('#message'),'Paused')
+      await tab.waitForTimeout(260)
+      assert.equal(await tab.evaluate(() => window.hasSound()),false,'pause stops sound')
       await tab.tap('#start')
     }
+    await tab.waitForFunction(() => window.heardSound)
     assert.equal(await tab.evaluate(() => document.body.scrollWidth <= innerWidth),true,id)
-    console.log('Offline play passed:', id)
+    console.log('Offline play and sound passed:', id)
     await tab.close()
   }
   assert.deepEqual(errors,[])

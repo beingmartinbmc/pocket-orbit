@@ -50,7 +50,7 @@ function fill(board) {
   }
 }
 
-export default function sugar({ c, rect, dot, label, tone, status, score, end }) {
+export default function sugar({ c, rect, dot, label, effect, status, score, end }) {
   const board = [], fall = Array(64).fill(0)
   fill(board)
   let hint = findMove(board), cursor = -1, selected = -1, pair, clear = new Set()
@@ -84,7 +84,7 @@ export default function sugar({ c, rect, dot, label, tone, status, score, end })
     chain++
     points += clear.size*10*chain
     score(points)
-    tone(320+chain*130,630+chain*160,.14)
+    effect?.('pop')
     report(chain>1 ? ' · ×'+chain : '')
     phase = 'pop'
   }
@@ -114,7 +114,7 @@ export default function sugar({ c, rect, dot, label, tone, status, score, end })
       clear = matches(board)
       if (!clear.size) {
         phase = 'reverse'
-        tone(180,100)
+        effect?.('invalid')
       } else {
         moves--
         pop()
@@ -140,60 +140,96 @@ export default function sugar({ c, rect, dot, label, tone, status, score, end })
       phase = 'idle'
     }
   }
-  function candy(t,x,y,scale) {
-    c.save()
-    c.translate(x,y)
-    c.scale(scale,scale)
-    c.fillStyle = colors[t]
-    c.beginPath()
-    if (t===0) c.arc(0,0,25,0,Math.PI*2)
-    if (t===1) {
-      c.moveTo(0,-28)
-      c.lineTo(24,0)
-      c.lineTo(0,28)
-      c.lineTo(-24,0)
+  const dark = ['#c41659','#0372cb','#eb7200','#22952c','#7123cc','#cb271a']
+  const bright = ['#ffb0cb','#c7ffff','#ffffad','#edff95','#efc2ff','#ffde77']
+  const shapes = [
+    'M-25 0A25 25 0 1 0 25 0A25 25 0 1 0 -25 0Z',
+    'M-26 -7L-14 -22H14L26 -7L0 25Z',
+    'M0 -27L8 -11L27 -8L14 5L17 23L0 15L-17 23L-14 5L-27 -8L-8 -11Z',
+    'M-20 -7Q-20 -22 -6 -22H6Q21 -22 21 -7V7Q21 22 6 22H-6Q-20 22 -20 7Z',
+    'M-23 -1C-12 -16 26 -9 26 3C26 19 -2 23 -18 15Q-30 10 -23 -1Z',
+    'M0 -26C36 3 22 23 0 23C-22 23 -36 3 0 -26Z'
+  ]
+  const candyArt = []
+  // Reuse six small, high-resolution sprites while animating all 64 cells.
+  function paint(t) {
+    const image = document.createElement('canvas')
+    image.width = image.height = 144
+    const g = image.getContext('2d')
+    g.setTransform(2,0,0,2,72,72)
+    if (t===4) {
+      g.rotate(-.78)
+      g.translate(0,-5)
     }
-    if (t===2) {
-      for (let i=0;i<10;i++) {
-        const r = i%2 ? 16 : 28
-        c.lineTo(Math.sin(i*Math.PI/5)*r,-Math.cos(i*Math.PI/5)*r)
-      }
+    const shape = new Path2D(shapes[t])
+    const glaze = g.createLinearGradient(0,-24,0,26)
+    glaze.addColorStop(0,bright[t])
+    glaze.addColorStop(.45,colors[t])
+    glaze.addColorStop(.82,dark[t])
+    glaze.addColorStop(1,colors[t])
+    g.lineJoin='round'
+    g.lineCap='round'
+    g.strokeStyle='#220f42'
+    g.lineWidth=7
+    g.translate(0,3)
+    g.stroke(shape)
+    g.translate(0,-3)
+    g.strokeStyle=dark[t]
+    g.lineWidth=5
+    g.stroke(shape)
+    g.fillStyle=glaze
+    g.fill(shape)
+    g.clip(shape)
+    g.strokeStyle='#ffffff7d'
+    g.lineWidth=2.5
+    g.stroke(shape)
+    if (t===0) {
+      g.strokeStyle='#fff1c8'
+      g.lineWidth=5
+      g.beginPath()
+      for (let i=0;i<110;i++) g.lineTo(.23*i*Math.cos(i*.12),.23*i*Math.sin(i*.12))
+      g.stroke()
+    } else if (t===1) {
+      g.fillStyle='#ffffff6b'
+      g.fill(new Path2D('M-26 -7H26L12 -18H-10Z M-15 -7L0 25L-4 -7Z'))
+      g.fillStyle='#1f63c962'
+      g.fill(new Path2D('M13 -7L0 25L26 -7Z'))
+    } else if (t===2) {
+      g.fillStyle='#fff8a4'
+      g.fill(new Path2D('M0 -27L-7 -11L0 0L7 -11Z M-27 -8L-14 5L0 0Z M27 -8L14 5L0 0Z'))
+    } else if (t===3 || t===4) {
+      g.save()
+      g.rotate(.55)
+      g.fillStyle='#fffede91'
+      for (let i=-2;i<=2;i++) g.fillRect(i*16-4,-35,7,70)
+      g.restore()
     }
-    if (t===3) c.roundRect(-22,-22,44,44,10)
-    if (t===4) c.ellipse(0,0,28,17,-.72,0,Math.PI*2)
-    if (t===5) {
-      c.moveTo(0,-27)
-      c.bezierCurveTo(58,39,-58,39,0,-27)
-    }
-    c.closePath()
-    c.lineJoin = 'round'
-    c.lineWidth = 6
-    c.strokeStyle = '#25123f'
-    c.stroke()
-    c.fill()
-    c.clip()
-    c.lineWidth = 10
-    c.strokeStyle = '#65003946'
-    c.stroke()
-    if (t===0 || t===4) {
-      c.rotate(t===0 ? .55 : -.72)
-      for (const x of [-15,1]) rect(x,-28,8,56,'#ffffff8c')
-    }
-    rect(-14,-12,12,6,'#ffffffc7',3)
-    dot(-15,-4,2.5,'#ffffffad')
-    c.restore()
+    g.fillStyle='#fff4'
+    g.beginPath()
+    g.ellipse(-6,-14,22,12,-.25,0,Math.PI*2)
+    g.fill()
+    g.fillStyle='#fffc'
+    g.beginPath()
+    g.ellipse(-9,t===4?1:-10,7,3,-.42,0,Math.PI*2)
+    g.fill()
+    return image
   }
   function draw() {
-    rect(0,0,600,600,'#201437')
+    rect(0,0,600,600,'#ff8ac8')
+    rect(4,4,592,592,'#82369f',14)
+    rect(9,9,582,582,'#2e144f',12)
     for (let i=0;i<64;i++) {
-      let color = (Math.floor(i/8)+i)%2 ? '#42215f' : '#512a70'
-      if (phase==='idle' && time>5 && hint.includes(i)) color = '#975aaf'
+      let color = (Math.floor(i/8)+i)%2 ? '#482464' : '#592d79'
+      if (phase==='idle' && time>5 && hint.includes(i)) color = '#aa5da8'
       if (i===cursor) color = '#26acc5'
       if (i===selected) color = '#ffda57'
       rect(px(i)-35,py(i)-35,70,70,color,11)
+      rect(px(i)-32,py(i)-34,64,5,'#ffbffd22',3)
+      rect(px(i)-32,py(i)+29,64,5,'#230d512b',3)
     }
     for (let i=0;i<64;i++) {
       let x = px(i), y = py(i), size = 1
+      if (phase==='idle' && time>5 && hint.includes(i)) size+=.06*Math.sin(time*6)
       if (phase==='fall') y -= (1-(time/.25)**2)*fall[i]
       if ((phase==='swap' || phase==='reverse') && pair.includes(i)) {
         const other = pair[0]===i ? pair[1] : pair[0]
@@ -207,11 +243,15 @@ export default function sugar({ c, rect, dot, label, tone, status, score, end })
           dot(x+Math.cos(j*1.05)*r,y+Math.sin(j*1.05)*r,5*size,colors[board[i]])
         }
       }
-      candy(board[i],x,y,size)
+      const t = board[i]
+      candyArt[t] ??= paint(t)
+      c.drawImage(candyArt[t],x-36*size,y-36*size,72*size,72*size)
     }
     if (phase==='pop') {
       const i = [...clear][Math.floor(clear.size/2)]
-      label('+'+clear.size*10*chain,px(i),py(i)-time*65,35)
+      const bonus='+'+clear.size*10*chain
+      label(bonus,px(i),py(i)-time*65+3,40,'#481542')
+      label(bonus,px(i),py(i)-time*65,40,'#fff8ce')
     }
   }
   return { draw, update, key,

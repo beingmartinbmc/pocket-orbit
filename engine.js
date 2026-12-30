@@ -1,5 +1,5 @@
 // Every game draws on a 600-unit square, regardless of screen density.
-export function mount(game, create, { $, tone, read, write }) {
+export function mount(game, create, { $, audio, read, write }) {
   const canvas = $('canvas'), c = canvas.getContext('2d')
   c.setTransform(2, 0, 0, 2, 0, 0)
   canvas.setAttribute('aria-label', game.name + ' game board')
@@ -64,6 +64,7 @@ export function mount(game, create, { $, tone, read, write }) {
   }
   function show(mode, text, action) {
     cancelAnimationFrame(frame)
+    if (mode !== 'ended') audio.stop()
     keys.clear()
     gesture = null
     phase = mode
@@ -75,10 +76,10 @@ export function mount(game, create, { $, tone, read, write }) {
   }
   function end(text, points) {
     if (points !== undefined) score(points)
-    tone(480, 110, .35)
+    audio.motorOff()
     show('ended', text, 'Play again')
   }
-  const api = { c, rect, dot, label, sky, sprite, keys, tone, status, score, end }
+  const api = { c, rect, dot, label, sky, sprite, keys, effect:audio.effect, motor:audio.motor, status, score, end, read, write }
   function draw() {
     c.save()
     state.draw()
@@ -108,6 +109,7 @@ export function mount(game, create, { $, tone, read, write }) {
     $('#overlay').hidden = true
     $('#pause').disabled = false
     canvas.focus({ preventScroll:true })
+    if (game.id === 'starbreak') audio.effect('warp')
     last = performance.now()
     if (state.update) frame = requestAnimationFrame(tick)
     else scheduleBot()
@@ -116,6 +118,7 @@ export function mount(game, create, { $, tone, read, write }) {
     if (phase === 'running') show('paused', 'Paused', 'Resume')
   }
   function reset(preview = false) {
+    audio.stop()
     cancelAnimationFrame(frame)
     keys.clear()
     gesture = null
@@ -127,7 +130,7 @@ export function mount(game, create, { $, tone, read, write }) {
     $('#leave').textContent = 'Back to arcade'
     $('#reset').hidden = false
     $('#pause').hidden = !state.update
-    if (game.genre !== 'Board') score(0)
+    if (game.genre !== 'Board' && game.id !== 'meet') score(0)
     if (preview && game.live) show('ready', game.name, 'Start game')
     else run()
   }
@@ -212,6 +215,7 @@ export function mount(game, create, { $, tone, read, write }) {
     if (!state.update) draw()
   })
   return { pause, destroy() {
+    audio.stop()
     events.abort()
     for (const id of ['solo','duo','pause','reset','start','leave']) $('#'+id).onclick = null
     clearTimeout(botTimer)

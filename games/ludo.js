@@ -33,7 +33,7 @@ export function choosePawn(pawns, opponent, roll) {
   }
   return moves(pawns,roll).sort((a,b)=>rank(b)-rank(a))[0]
 }
-export default function ludo({rect,dot,label,status,tone,end}, solo) {
+export default function ludo({c,rect,dot,label,status,effect,end}, solo) {
   const teams=[initial(),initial()]
   const names=['Red',solo?'Computer':'Blue']
   let turn=0, roll=0, last=0, note='', valid=[], cursor=-1
@@ -52,7 +52,7 @@ export default function ludo({rect,dot,label,status,tone,end}, solo) {
   announce()
   function toss() {
     if (roll) return
-    tone(230,560)
+    effect?.('dice')
     roll=last=1+Math.floor(Math.random()*6)
     cursor=-1
     valid=moves(teams[turn],roll)
@@ -71,7 +71,7 @@ export default function ludo({rect,dot,label,status,tone,end}, solo) {
     const captures=targets(dest,other)
     for (const p of captures) other[other.indexOf(p)]=-1
     note=captures.length ? names[turn]+' captured!' : dest===56 ? 'Home!' : ''
-    tone(300,captures.length?100:700,.18)
+    effect?.(captures.length ? 'capture' : 'pawn')
     if (team.every(p=>p===56)) {
       status(names[turn]+' wins')
       end(names[turn]+' wins!')
@@ -105,24 +105,91 @@ export default function ludo({rect,dot,label,status,tone,end}, solo) {
     if (!roll) toss()
     else play(choosePawn(teams[turn],teams[1-turn],roll))
   }
+  const paints = [...colors,'#0ebb90','#f6ae20']
+  const shadows = ['#a31551','#23339d','#00746a','#c05519']
+  function pawn(x,y,size,side,count) {
+    c.save()
+    c.translate(x,y)
+    c.scale(size,size)
+    const color = paints[side], shade = shadows[side]
+    const glow = c.createRadialGradient(-4,-10,1,0,-6,11)
+    glow.addColorStop(0,'#fff2df')
+    glow.addColorStop(.45,color)
+    glow.addColorStop(1,shade)
+    const base = new Path2D('M-12 10Q-6 5 -5 -4H5Q6 5 12 10V13Q0 17 -12 13Z')
+    c.lineJoin='round'
+    c.strokeStyle='#21163b'
+    c.lineWidth=5
+    c.stroke(base)
+    c.fillStyle=shade
+    c.fill(base)
+    rect(-11,8,22,4,color,2)
+    dot(0,-6,12,'#21163b')
+    dot(0,-6,10.5,'#fff')
+    dot(0,-6,9.5,glow)
+    if (count>1) {
+      dot(9,4,10,'#21163b')
+      label(count,9,4,20)
+    }
+    c.restore()
+  }
+  function die() {
+    c.save()
+    c.translate(119,562)
+    c.rotate(last ? 0 : -.15)
+    rect(-23,-21,46,46,'#391747',9)
+    rect(-22,-22,44,45,'#e1acce',8)
+    rect(-22,-23,44,42,'#fff7de',8)
+    rect(-17,-21,34,4,'#fff',2)
+    const value = last || 6
+    if (value%2) dot(0,-2,4,'#241639')
+    for (const n of [-12,12]) {
+      if (value>1) dot(n,n-2,4,'#241639')
+      if (value>3) dot(n,-n-2,4,'#241639')
+      if (value===6) dot(n,-2,4,'#241639')
+    }
+    c.restore()
+  }
   function draw() {
-    rect(0,0,600,600,'#21183c')
-    rect(left-4,top-4,518,518,'#17102a',12)
-    rect(left,top,510,510,'#fff7df',8)
+    const velvet=c.createLinearGradient(0,0,600,600)
+    velvet.addColorStop(0,'#492a81')
+    velvet.addColorStop(.54,'#221541')
+    velvet.addColorStop(1,'#632984')
+    rect(0,0,600,600,velvet)
+    for (const x of [19,581]) {
+      for (let i=0;i<13;i++) {
+        label(i%3===0?'✦':'·',x,29+44*i,22,'#dcb9ff95','sans-serif')
+      }
+    }
+    rect(left-7,top-7,524,526,'#170c30',13)
+    rect(left-5,top-5,520,520,'#ffcb74',11)
+    rect(left,top,510,510,'#281944',8)
     function tile(coords,color) {
       const [x,y]=point(coords)
-      rect(x-17,y-17,34,34,'#352549')
-      rect(x-16,y-16,32,32,color,3)
+      rect(x-16,y-16,32,32,color,4)
+      rect(x-16,y+10,32,6,'#43164929',3)
+      rect(x-14,y-15,28,3,'#ffffff75',2)
     }
-    const paints=[...colors,'#28bc91','#efa827']
     ;[[0,0],[9,9],[9,0],[0,9]].forEach(([a,b],i)=>{
       const x=left+a*unit, y=top+b*unit
-      rect(x+2,y+2,200,200,paints[i],6)
-      rect(x+30,y+30,144,144,'#fff6e2',14)
+      const panel = c.createLinearGradient(x,y,x+80,y+200)
+      panel.addColorStop(0,paints[i])
+      panel.addColorStop(1,shadows[i])
+      rect(x+2,y+2,200,200,panel,9)
+      rect(x+6,y+5,192,5,'#ffffff5a',3)
+      rect(x+29,y+32,146,148,shadows[i],22)
+      rect(x+29,y+27,146,148,'#fff6e2',22)
       for (let j=0;j<4;j++) {
         const cx=x+68+j%2*68,cy=y+68+Math.floor(j/2)*68
-        dot(cx,cy,23,paints[i])
-        dot(cx,cy,19,'#ffffffb0')
+        dot(cx,cy,25,shadows[i])
+        dot(cx,cy+2,23,paints[i])
+        dot(cx,cy+3,19,'#ffffff99')
+        if (i>1) label('✦',cx,cy+3,23,paints[i],'sans-serif')
+      }
+      if (i===turn) {
+        c.strokeStyle='#fff4a1'
+        c.lineWidth=3
+        c.strokeRect(x+12,y+12,180,180)
       }
     })
     track.forEach((cell,i)=>{
@@ -135,34 +202,41 @@ export default function ludo({rect,dot,label,status,tone,end}, solo) {
       tile([7,i],paints[2])
       tile([7,14-i],paints[3])
     }
-    rect(249,216,102,102,'#352549')
-    label('★',300,268,48,'#ffe054','sans-serif')
+    c.save()
+    c.translate(300,267)
+    for (const side of [0,2,1,3]) {
+      c.fillStyle=paints[side]
+      c.fill(new Path2D('M-49 -48L-49 48L0 0Z'))
+      c.rotate(Math.PI/2)
+    }
+    c.restore()
+    dot(300,267,31,'#311b46')
+    dot(300,267,27,'#ffab30')
+    dot(300,265,23,'#ffdc4b')
+    label('★',300,267,40,'#764123','sans-serif')
+    label('★',300,264,40,'#fff9cb','sans-serif')
     for (const side of [1-turn,turn]) {
       teams[side].forEach((d,i)=>{
         const [x,y]=position(side,i)
         const count=d<0 ? 1 : teams[side].filter(v=>v===d).length
         const shared=d>=0 && d<51 && square(1,d)<51 && teams[1-side].includes(square(1,d))
         const px=shared ? x+(side?8:-8) : x
-        const r=shared ? 10 : 14
-        if (side===turn && valid[cursor]===i) dot(px,y,r+10,'#221530')
-        if (side===turn && valid.includes(i)) dot(px,y,r+6,'#c2ff52')
-        dot(px,y+2,r+1,'#351d51')
-        dot(px,y,r,'#fff')
-        dot(px,y,r-2,colors[side])
-        if (count>1) label(count,px,y+1,22)
-        else dot(px-3,y-4,3,'#fff8')
+        const r=shared ? 10 : d<0 ? 19 : 14
+        if (side===turn && valid[cursor]===i) dot(px,y,r+11,'#221530')
+        if (side===turn && valid.includes(i)) {
+          dot(px,y,r+7,'#30451a')
+          dot(px,y,r+5,'#bdff3c')
+        }
+        pawn(px,y,r/15,side,count)
       })
     }
-    const color=colors[turn]
-    rect(45,534,510,56,color,12)
-    label(roll?'Choose a pawn':solo && turn===1?'Computer…':'Roll die',318,563,37)
-    if (last) {
-      rect(101,540,44,44,'#fff7de',7)
-      if (last%2) dot(123,562,4,'#181232')
-      if (last>1) for (const s of [-1,1]) dot(123+s*12,562+s*12,4,'#181232')
-      if (last>3) for (const s of [-1,1]) dot(123+s*12,562-s*12,4,'#181232')
-      if (last===6) for (const s of [-1,1]) dot(123+s*12,562,4,'#181232')
-    }
+    rect(45,534,510,59,shadows[turn],13)
+    rect(45,534,510,52,paints[turn],12)
+    rect(50,536,500,4,'#ffffff6a',2)
+    const prompt=roll?'Choose a pawn':solo && turn===1?'Computer…':'Roll die'
+    label(prompt,318,564,37,shadows[turn])
+    label(prompt,318,561,37)
+    die()
   }
   return { draw,tap,key,think,botTurn:()=>turn===1 }
 }

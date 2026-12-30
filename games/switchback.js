@@ -1,34 +1,74 @@
 const racer = [
-  '......rrrrrrrrrrrrr......',
-  '.....rhbbbwwwwbbbbhr.....',
-  '....rhbbbbbbbbwbbbbhr....',
-  '.bbbbbbbbbbbbbbbbbbbbbbb.',
-  '.bbrbrrrrrrrrrrrrrrrbrbb.',
-  '..rbbrbbbbbbbbbbbbbrbbr..',
-  '.rhhrrrrrrrrrrrrrrrrrhhr.',
-  'brbbbbbbbbbbbbbbbbbbbbbrb',
-  'brbywwwwybbbbbbbywwwwybrb',
-  'brbrrrrrbbbhhhbbbrrrrrbrb',
-  'bbrrrrrrrrrrrrrrrrrrrrrbb',
-  'bdbbbbbbbbbbbbbbbbbbbbbdb',
-  'bbbwbbwbbbddbddbbbwbbwbbb',
-  '.bbbb...............bbbb.'
+  '.........hhhhhhhhhhhhhhh.........',
+  '........rhbbbbbbbbbbbbbhr........',
+  '.......rhndgggggggggdddnhr.......',
+  '......rhnddnndddddddnnndnhr......',
+  '.hrrrrrrrrrrrrrrrrrrrrrrrrrrrrrh.',
+  '.rbbbbbbbbbbbbbbbbbbbbbbbbbbbbbr.',
+  '..b..bbhdddddddddddddddddhbb..b..',
+  '...rhbbnnnnnnnnnnnnnnnnnnnbbhr...',
+  '..rhhrrhhhhhhhhhhhhhhhhhhhrrhhr..',
+  '.rhrbbbbbbbbbbbbbbbbbbbbbbbbbrhr.',
+  'brbbywwyywwyndddddddnywwyywwybbrb',
+  'brbbyooyyooynbbnbbnbnyooyyooybbrb',
+  'brbbywwyywwyndddddddnywwyywwybbrb',
+  'brrbbbbbbbbbbbbbbbbbbbbbbbbbbbrrb',
+  'brrrrrrrrrrrboowwwoobrrrrrrrrrrrb',
+  'bmaaaaaaaaaabbbbbbbbbaaaaaaaaaamb',
+  'bbmadeeeebbbbbbbbbbbbbbeeeedambb.',
+  '.bbbdwbwbdbndndndndndbdbwbwdbbb..',
+  '.bbbbddddbbbbbbbbbbbbbbbddddbbbb.',
+  '.bbbbb.....................bbbbb.'
+]
+const coupe = [
+  '.....hhhhhhhhhhh.....',
+  '....hddggggggdddh....',
+  '...hdddnnggggndddh...',
+  '..rbbbbbbbbbbbbbbbr..',
+  'bhhrrrrrrrrrrrrrrrhhb',
+  'brbbbbyrrrrrrrybbbbrb',
+  'bywwoybbbbbbbbbyowwyb',
+  'brroorbwwwwwwwbroorrb',
+  'brrrrrrrrrrrrrrrrrrrb',
+  'bbbbbbbbbbbbbbbbbbbbb',
+  '.bbb.............bbb.'
+]
+const van = [
+  '..hhhhhhhhhhhhhhh..',
+  '.hhrrrrrrrrrrrrrhh.',
+  '.rbggggggrggggggbr.',
+  '.rbdddddnrndddddbr.',
+  '.rbnddddnrnddddnbr.',
+  '.rbnnnnnnrnnnnnnbr.',
+  'brbbbbbbbrbbbbbbbrb',
+  '.rrrrrrrrbrrrrrrrr.',
+  '.rrrbbrrrbrrrbbrrr.',
+  '.yyrrrrrrbrrrrrryy.',
+  '.oorrrrrrbrrrrrroo.',
+  '.yyrrrbbwwbbrrrryy.',
+  '.bbbbbbbbbbbbbbbbb.',
+  '..bbb.........bbb..'
 ]
 const palm = [
-  '...xxx.......xx....',
-  '......xx...xx......',
-  '..xxxxxx..xx.xxxx..',
-  'xx....xxxxxxx....xx',
-  '....xxxxxxx.xxx....',
-  '...xx...xx....xx...',
-  '..xx....xxx....xx..',
-  '..x......xx.....x..'
+  '.....xxxx.........xxx.....',
+  '...xx....xx.....xx...xx...',
+  '.......xxxxxx..xx.x....x..',
+  '..xxxxxx...xxxxxx.xxxx....',
+  '.xxx..xxxxxxxxx....xxxxx..',
+  'xx...xxxx..xxxxxxx....xxx.',
+  'x...xxx..xxxx.xxx.xx....xx',
+  '...xx.x.xx.xx..x.xxxx....x',
+  '...x...xx..xx..x..xx.x....',
+  '..x...xx....x......xx.....',
+  '......x.............x.....'
 ]
-const cars = ['#ff2147','#28e6ff','#ffaa25','#cf78ff']
+const paint = ['#ff2349','#31e4f9','#ffba2c','#af85ff']
+const metal = { b:'#140f27',n:'#261635',d:'#52375f',g:'#f98e85',a:'#bf1235',m:'#850d40',
+  h:'#ff877a',w:'#fff4c1',y:'#ff361b',o:'#ffac61',e:'#9284a2' }
 
-export default function switchback({rect, dot, label, sky, sprite, status, tone, end}) {
+export default function switchback({rect, dot, label, sprite, status, effect, motor, end}) {
   let meters = 0, target = -1, lane = -1, coins = 0, next = 94, flash = 0
-  let traffic = []
+  let traffic = [], bend = 0, road = 0
   const speed = () => 41 + meters / 105
   const points = () => Math.floor(meters) + coins * 60
   function populate() {
@@ -46,62 +86,148 @@ export default function switchback({rect, dot, label, sky, sprite, status, tone,
   }
   function update(dt) {
     meters = Math.min(3000, meters + speed()*dt)
+    // The verge moves faster than the cars we're overtaking.
+    road = meters*1.35
+    bend = 115*Math.sin(meters/126)+32*Math.sin(meters/57)
+    motor?.((speed()-41)/29)
     lane += Math.max(-dt*11,Math.min(dt*11,target-lane))
     flash = Math.max(0,flash-dt)
     traffic = traffic.filter(car => car.z > meters-17)
     populate()
     for (const car of traffic) {
       const d = Math.abs(car.z-meters)
-      if (d < 6 && Math.abs(car.side-lane) < 1.1) return end('Crash! · '+points()+' pts', points())
+      if (d < 6 && Math.abs(car.side-lane) < 1.1) {
+        effect?.('crash')
+        return end('Crash! · '+points()+' pts', points())
+      }
       if (!car.taken && d < 4 && Math.abs(car.side+lane) < .63) {
         car.taken = true
         coins++
         flash = .36
-        tone(750,1400)
+        effect?.('pass')
+        effect?.('coin')
       }
     }
     if (meters===3000) end('Finish! · '+points()+' pts', points())
   }
   // Ground strips, road furniture and traffic share one moving vanishing point.
   const scale = distance => 46/(distance+46)
-  const center = k => 300 + Math.sin(meters/135)*147*(1-k)**2
+  const center = k => 300 + bend*(1-k)**2
   const ground = k => 193 + 310*k
+  function coast() {
+    const sun = 392 + Math.round(bend*.2)
+    rect(0,0,600,600,'#4a185c')
+    for (const [i,color] of ['#56209d','#8624ae','#b52a9d','#da3087','#f04076','#fc5963','#ff725b','#ff9253','#ffac54','#ffc762'].entries()) {
+      rect(0,i*20,600,20,color)
+    }
+    dot(sun,141,98,'#ffba542b')
+    dot(sun,141,84,'#ffd04c52')
+    dot(sun,141,75,'#ffe486')
+    for (let j=0;j<7;j++) {
+      const w=75*Math.sqrt(1-((j*11-25)/75)**2)
+      rect(sun-w,116+j*11,w*2,j+1,'#ff8f57')
+    }
+    for (let i=0;i<21;i++) {
+      const x=(i*143+800-road*.035)%730-100, y=52+(i*29)%84
+      rect(x,y,58+i*2,3,'#ff9669aa')
+      rect(x+27,y-4,12+i,4,'#ff826277')
+    }
+    for (let x=0;x<600;x+=4) {
+      const t=x-bend*.45
+      const ridge=139+27*Math.sin(t/49)+10*Math.sin(t/15)+4*Math.sin(t/3)
+      rect(x,ridge,4,202-ridge,'#a93778')
+      rect(x,ridge,4,3,'#e6596d')
+      const hill=164+18*Math.sin(t/52)+9*Math.sin(t/13)+3*Math.sin(t/4)
+      rect(x,hill,4,202-hill,'#542065')
+    }
+    for (let i=0;i<24;i++) {
+      const x=12*i-68+Math.floor(.66*bend)
+      const h=8+i**2%37+(i===17?35:0)
+      rect(x,198-h,11,h,'#271447')
+      rect(x+2,193-h,3,6,'#271447')
+      for (let j=0;j<h-6;j+=7) rect(x+(i+j)%6+2,202-h+j,3,3,'#ff9a76')
+    }
+    rect(0,198,600,122,'#723070')
+    for (let j=0;j<23;j++) {
+      const w=20+(j*41+Math.floor(meters/2))%82
+      rect(0,198+5*j,600,2,j<8?'#e45788':'#ad3d7d')
+      rect(sun-w/2,198+5*j,w,3,j<9?'#ffcd77':'#fe806a')
+      rect((j*73)%600,199+j*5,43,2,'#ff9178')
+    }
+  }
   function landscape() {
-    sky('#692399','#f83877','#ffac49','#ffdb73')
-    dot(384,145,81,'#ffde81')
-    for (let i=0; i<9; i++) rect(300,111+i*10,167,1+i*.6,'#ff8561')
-    for (let i=0; i<20; i++) rect((i*161)%603,58+(i*31)%99,17+i*3,3,'#ffb06175')
-    for (let x=0; x<600; x+=6) {
-      const ridge = 152+25*Math.sin(x/48)+11*Math.sin(x/13)+3*Math.sin(x/3)
-      rect(x,ridge,6,210-ridge,'#702473')
-      const h = 23+14*Math.sin(x/49)+8*Math.sin(x/24)
-      rect(x,199-h,6,h+3,'#391459')
-    }
-    rect(0,197,600,403,'#361652')
-    for (let i=0; i<10; i++) rect(0,197+i*3,600,2,'#c1427b')
-    for (let y=222; y<602; y+=4) {
-      const k = (y-193)/310, x = center(k), w = 228*k
-      const z = meters + 46*(1/k-1)
-      const stripe = Math.floor(z/7)%2
-      rect(x-w*1.28,y,w*2.56,4.5,stripe ? '#732257' : '#a43467')
-      rect(x-w*1.07,y,w*2.14,4.5,stripe ? '#ff6940' : '#ffe0a2')
-      rect(x-w,y,w*2,4.5,stripe ? '#35214c' : '#38244f')
-      if (stripe) rect(x-5*k,y,10*k,4.5,'#fff1cc')
-      for (const side of [-1,1]) rect(x+side*w*.93,y,4*k,4.5,'#ecc2be')
-    }
-    for (let i=8; i>=0; i--) {
-      const k = scale(39*i+23-meters%39)
+    coast()
+    for (let y=218; y<602; y+=3) {
+      const k=(y-193)/310, x=center(k), w=228*k
+      const z=road+46*(1/k-1)
+      const stripe=Math.floor(z/8)%2
+      rect(x-w*1.3,y,w*2.6,3,'#562459')
+      rect(x-w*1.21,y,w*2.42,3,'#291544')
+      rect(x-w*1.09,y,w*2.18,3,stripe ? '#ff5261' : '#ffd194')
+      rect(x-w,y,w*2,3,stripe ? '#332048' : '#39234d')
+      rect(x-w*.8,y,w*1.6,3,'#ff817817')
       for (const side of [-1,1]) {
-        const x = center(k)+side*292*k, y = ground(k)
-        rect(x-8*k,y-190*k,16*k,190*k,'#211035')
-        sprite(palm,{x:'#211035'},x,y-180*k,k*10)
+        rect(x+side*w*.94-3*k,y,6*k,3,'#ffc3ad')
+        rect(x+side*w*.54-45*k,y,90*k,3,'#23113446')
+      }
+      if (stripe) rect(x-5*k,y,10*k,3,'#ffecca')
+      // Glints of sunset on the far side of the asphalt.
+      if (k<.8) rect(x-.93*w,y,w*1.86,3,'rgba(255,137,99,'+(.8-k)**2+')')
+    }
+    for (let i=9; i>=0; i--) {
+      const k=scale(44*i+24-road%44), y=ground(k)
+      for (const side of [-1,1]) {
+        const x=center(k)+side*298*k
+        rect(x-8*k,y-208*k,16*k,208*k,'#221036')
+        rect(x-side*6*k,y-175*k,3*k,170*k,'#8b2853')
+        sprite(palm,{x:'#210f36'},x,y-195*k,8*k)
+      }
+    }
+    for (let i=22;i>=0;i--) {
+      const k=scale(10*i-11-road%10), y=ground(k)
+      for (const side of [-1,1]) {
+        const x=center(k)+side*265*k
+        rect(x-5*k,y-33*k,10*k,33*k,'#22123c')
+        rect(x-6*k,y-33*k,12*k,9*k,'#ff654e')
+        rect(x-4*k,y-32*k,8*k,4*k,'#fff7d0')
       }
     }
   }
   function drawCar(x,y,k,color) {
-    rect(x-75*k,y-13*k,150*k,16*k,'#160b2ab5',8)
-    sprite(racer,{r:cars[color],h:color?'#dbffff':'#ff8888',w:'#fff6c3',y:'#ff7c35',b:'#160f26',d:'#685975'},
-      x,y-37*k,k*5.6)
+    const body=color===0?racer:color===2?van:coupe
+    const unit=k*(color===0?5:7)
+    rect(x-85*k,y-15*k,170*k,18*k,'#160b2ab5',8)
+    sprite(body,{...metal,r:paint[color],h:color?'#fff8cd':metal.h},x,y-body.length*unit/2,unit)
+    for (const side of [-1,1]) {
+      const cx=x+side*(color===2?55:49)*k, cy=y-(color===0?44:32)*k
+      dot(cx,cy,22*k,'#ff300024')
+      rect(cx-31*k,cy,62*k,3*k,'#ffbe7b77')
+      rect(cx-11*k,y+3*k,22*k,12*k,'#fc275520')
+    }
+  }
+  function token(cx,cy,k) {
+    const width=9+Math.abs(Math.cos(meters*.12))*11
+    dot(cx,cy,30*k,'#ffb1203d')
+    rect(cx-width*k,cy-16*k,width*2*k,34*k,'#f77b19')
+    rect(cx-width*.82*k,cy-20*k,width*1.64*k,40*k,'#ffda32')
+    rect(cx-width*.55*k,cy-14*k,width*1.1*k,28*k,'#fa971e')
+    rect(cx-3*k,cy-10*k,6*k,20*k,'#fffba7')
+    rect(cx-7*k,cy-3*k,14*k,6*k,'#fffba7')
+  }
+  function hud() {
+    rect(16,14,173,55,'#13092ae8',9)
+    label(Math.round(speed()*3.6),64,36,44)
+    label('KM/H',142,39,24,'#f8b8df')
+    for (let i=0;i<18;i++) rect(25+8.6*i,56,6,6,i>=speed()/70*18?'#50334e':i<14?'#61efdd':'#ff6962')
+    rect(481,14,103,51,'#13092ae8',9)
+    token(506,39,.66)
+    label(coins,547,40,33,'#ffe974')
+    rect(17,548,566,39,'#170c30ef',9)
+    rect(31,562,404,12,'#513354')
+    rect(31,562,Math.max(1,404*meters/3000),12,'#ff684b')
+    rect(31+404*meters/3000,560,5,16,'#fff6aa')
+    label(Math.floor(meters)+' M',509,568,29,'#fff7df')
+    status(Math.floor(meters)+' / 3,000 m · '+points()+' pts')
   }
   function draw() {
     landscape()
@@ -113,32 +239,19 @@ export default function switchback({rect, dot, label, sky, sprite, status, tone,
       }
     }
     for (let i=traffic.length-1; i>=0; i--) {
-      const car = traffic[i], k=scale(car.z-meters), x=center(k), y=ground(k)
+      const car=traffic[i], k=scale(car.z-meters), x=center(k), y=ground(k)
       drawCar(x+car.side*113*k,y,k,car.color)
-      if (!car.taken) {
-        const cx = x-car.side*113*k, cy = y-35*k
-        dot(cx,cy,23*k,'#ed7025')
-        dot(cx,cy-3*k,21*k,'#ffdf37')
-        dot(cx,cy-3*k,15*k,'#f8a117')
-        rect(cx-4*k,cy-13*k,8*k,20*k,'#fff5a3')
-      }
+      if (!car.taken) token(x-car.side*113*k,y-36*k,k)
     }
-    const x = 300+lane*113
+    const x=300+lane*113
     for (const side of [-1,1]) {
-      const length = 19+6*Math.sin(meters)
-      rect(x+side*39-8,490,16,length,'#ff5939')
-      rect(x+side*39-3,490,6,length+9,'#ffec9b')
+      const length=20+7*Math.sin(meters)
+      rect(x+side*48-10,489,20,length,'#ff5939')
+      rect(x+side*48-5,489,10,length+10,'#ffec9b')
     }
-    drawCar(x,503,1,0)
-    if (flash>0) label('+60',x,360+flash*100,38,'#fff174')
-    rect(18,18,161,43,'#170c30de',10)
-    label(Math.round(speed()*3.6)+' KM/H',99,40,30)
-    rect(482,18,100,43,'#170c30de',10)
-    dot(508,39,11,'#ffce2e')
-    label(coins,547,40,31,'#ffe974')
-    rect(20,559,560,17,'#160c28',6)
-    rect(24,563,Math.max(1,552*meters/3000),9,'#ffb04c',4)
-    status(Math.floor(meters)+' / 3,000 m · '+points()+' pts')
+    drawCar(x,503+Math.sin(meters*.7),1,0)
+    if (flash>0) label('+60',x,324+flash*100,40,'#fff174')
+    hud()
   }
   return {key, update, draw, swipe:key, tap:()=>key(' '), controls:{ArrowLeft:'← Left', ArrowRight:'Right →'}}
 }

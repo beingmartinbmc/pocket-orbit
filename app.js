@@ -37,39 +37,31 @@ function notify(message) {
   $('#toast').hidden = false
   toastTimer = setTimeout(() => $('#toast').hidden = true, 4000)
 }
-let sound = read('sound', false)
-let audio
-function tone(from = 460, to = 800, duration = .10) {
-  if (!sound || !window.AudioContext) return
-  audio ??= new AudioContext()
-  audio.resume()
-  const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime
-  osc.type = 'triangle'
-  osc.frequency.setValueAtTime(from, t)
-  osc.frequency.exponentialRampToValueAtTime(to, t + duration)
-  gain.gain.setValueAtTime(.09, t)
-  gain.gain.exponentialRampToValueAtTime(.001, t + duration)
-  osc.connect(gain).connect(audio.destination)
-  osc.start()
-  osc.stop(t + duration)
+let sound = read('sound', true)
+const audio = arcadeSound(sound)
+for (const type of ['pointerdown','pointerup','keydown','click']) {
+  window.addEventListener(type, audio.unlock, { capture:true })
 }
 function renderSound() {
-  $('#sound').innerHTML = icon(sound ? 'volume' : 'mute')
-  $('#sound').setAttribute('aria-pressed', sound)
-  $('#sound').title = sound ? 'Mute sound' : 'Enable sound'
+  for (const button of [$('#sound'), $('#game-sound')]) {
+    button.innerHTML = icon(sound ? 'volume' : 'mute')
+    button.setAttribute('aria-pressed', sound)
+    button.title = sound ? 'Mute sound' : 'Enable sound'
+  }
 }
-$('#sound').onclick = () => {
+$('#sound').onclick = $('#game-sound').onclick = () => {
   sound = !sound
   write('sound', sound)
   renderSound()
-  tone()
+  audio.toggle(sound)
+  audio.effect('on')
 }
 renderSound()
 
 const byId = id => games.find(g => g.id === id)
 const favorites = new Set(read('favorites', []))
 let category = 'All', featured = 0
-const highlights = ['starbreak', 'switchback', 'hop', 'bloom']
+const highlights = ['starbreak', 'meet', 'hop', 'switchback']
 function heart(button, game) {
   button.innerHTML = icon('heart')
   button.dataset.game = game.id
@@ -89,6 +81,7 @@ function feature(index) {
   $('#cover').src = 'assets/' + (featured ? game.id : 'hero') + '.webp'
   $('#cover').classList.toggle('alt', !!featured)
   $('.feature h1').textContent = game.name
+  $('.feature h1').classList.toggle('long', game.id === 'meet')
   $('.feature p').textContent = game.intro
   $('#play').href = '#' + game.id
   heart($('.feature .heart'), game)
@@ -104,7 +97,7 @@ $('#prev').onclick = () => feature(featured - 1)
 $('#next').onclick = () => feature(featured + 1)
 feature(0)
 
-for (const genre of ['All', 'Action', 'Puzzle', 'Racing', 'Board']) {
+for (const genre of ['All', 'Action', 'Sports', 'Racing', 'Puzzle', 'Board']) {
   const button = document.createElement('button')
   button.textContent = genre
   button.onclick = () => { category = genre; renderCards() }
@@ -228,6 +221,7 @@ $('#retry').onclick = () => location.reload()
 let session, routeId = 0, scroll = 0
 async function route() {
   const current = ++routeId
+  if (location.hash === '#dash') history.replaceState(null, '', '#meet')
   const game = byId(location.hash.slice(1))
   session?.destroy()
   session = null
@@ -262,7 +256,7 @@ async function route() {
   save([game])
   try {
     const [{ mount }, { default: create }] = await Promise.all([import('./engine.js'), import(gameFile(game.id))])
-    if (current === routeId) session = mount(game, create, { $, tone, read, write, icon })
+    if (current === routeId) session = mount(game, create, { $, audio, read, write })
   } catch (error) {
     if (current !== routeId) return
     console.warn('Unable to open this game', error)

@@ -14,14 +14,22 @@ Switch to airplane mode, close the tab and reopen the arcade in the same browser
 | --- | --- |
 | Fruit Bloom | Aim and drop matching fruit to grow a watermelon. |
 | Switchback | Switch lanes, collect tokens and finish the coastal race. |
-| Foxbound | Leap between islands, bounce on slimes and reach the flag. |
+| Foxbound | Find shields in star blocks, stomp slimes and wasps, and reach the flag in three worlds. |
 | Sugar Spark | Swap adjacent sweets to trigger cascades in 24 moves. |
 | Starbreak | Steer through five waves of aliens and UFOs. |
-| Neon Rush | Dodge trains, jump barriers and slide under gates. |
+| Stadium Stars | Choose from 12 track and field events, earn medals and beat your personal records. |
 | Ludo | Race four pawns home against the computer or a friend. |
 | Chess | Play the computer or pass the board between two players. |
 
 The computer plays locally. Chess searches three half-moves ahead with alpha-beta pruning and a material and position score. It automatically draws on threefold repetition and the 50-move threshold. Ludo ranks legal plays by finishing, capturing, advancing and avoiding danger. A six grants another roll, stars protect pawns and home requires an exact roll.
+
+## Stadium Stars
+
+Choose a sprint, 400 m race, hurdles, relay, long jump, triple jump, high jump, pole vault, javelin, shot put, discus or hammer throw. Tap Run or Power repeatedly to build speed. Use the yellow button for the event action. For throws, aim first and then release close to 45°. Keyboard players can use the left and right arrows for speed, Space for the action and the up arrow for the event menu.
+
+## Sound
+
+Effects start with your first interaction and work offline. The speaker button remembers your mute setting. Web Audio generates the sounds locally, including the car engine, laser fire, stadium effects and board pieces.
 
 ## Run locally
 

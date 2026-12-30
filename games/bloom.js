@@ -4,7 +4,7 @@ const left = 34, right = 465, floor = 555, line = 108
 const pick = () => Math.floor(Math.random()*4)
 const clamp = (x,r) => Math.max(left+r, Math.min(right-r,x))
 
-export default function bloom({ c, rect, dot, sky, label, keys, tone, status, score, end }) {
+export default function bloom({ c, rect, dot, sky, label, keys, effect, status, score, end }) {
   const pile = [], bursts = []
   let current = pick(), next = pick(), aimX = 250, wait = 0, danger = 0, points = 0
   status('Score 0 · Grow a watermelon')
@@ -14,7 +14,7 @@ export default function bloom({ c, rect, dot, sky, label, keys, tone, status, sc
     if (wait>0) return
     aim(x)
     pile.push({ x:aimX, y:55, vx:0, vy:80, r:sizes[current], tier:current, age:0 })
-    tone(370,180)
+    effect?.('drop')
     current = next
     next = pick()
     aim(aimX)
@@ -30,7 +30,7 @@ export default function bloom({ c, rect, dot, sky, label, keys, tone, status, sc
     score(points)
     status('Score ' + points + ' · Grow a watermelon')
     bursts.push({ x:a.x, y:a.y, t:0, gain, r:a.r })
-    tone(250+50*tier,510+95*tier,.18)
+    effect?.('merge')
     if (tier===sizes.length-1) end('Watermelon! · '+points,points)
   }
 
@@ -90,63 +90,139 @@ export default function bloom({ c, rect, dot, sky, label, keys, tone, status, sc
     const steps = Math.ceil(dt*120)
     for (let n=0; n<steps; n++) if (step(dt/steps)) break
   }
+  function oval(x,y,w,h,color,angle=0) {
+    c.beginPath()
+    c.ellipse(x,y,w,h,angle,0,Math.PI*2)
+    c.fillStyle=color
+    c.fill()
+  }
   function fruit(x,y,r,tier) {
     c.save()
     c.translate(x,y)
     c.scale(r/40,r/40)
-    dot(0,0,40,'#43224c')
-    dot(0,0,37,colors[tier])
-    dot(0,0,37,'#5c16483b')
-    dot(0,-4,33,colors[tier])
+    const skin = c.createRadialGradient(-15,-20,1,0,0,40)
+    skin.addColorStop(0,'#fff5d7')
+    skin.addColorStop(.34,colors[tier])
+    skin.addColorStop(.76,colors[tier])
+    skin.addColorStop(1,['#aa1156','#2943a3','#86167c','#db820f','#c63618','#ce3961','#75a21c','#006f56'][tier])
+    dot(0,0,40,'#422141')
+    dot(0,0,37,skin)
     if (tier===7) {
+      c.strokeStyle='#037053'
+      c.lineWidth=4
       for (let i=-2;i<=2;i++) {
-        rect(i*11-3,-23,6,46,'#14764b',3)
-        rect(i*9-3,-31,6,62,'#14764b',3)
+        c.beginPath()
+        c.moveTo(i*7,-30)
+        c.quadraticCurveTo(i*20,0,i*7,30)
+        c.stroke()
       }
+      oval(0,6,28,18,'#87dc7a')
     }
     if (tier===1) {
-      for (let i=-1;i<=1;i++) dot(i*8,-32+Math.abs(i)*3,6,'#493b95')
+      for (let i=-1;i<=1;i++) oval(i*9,-32,4,7,'#493b95',i*.64)
     } else {
-      c.fillStyle = '#228447'
-      c.beginPath()
-      c.ellipse(7,-35,13,6,-.48,0,Math.PI*2)
-      c.fill()
+      rect(-3,-45,6,13,'#562b35',3)
+      oval(9,-38,14,7,'#147b46',-.43)
+      oval(9,-41,11,3,'#9ce54d',-.43)
     }
-    dot(-18,-19,7,'#ffffff97')
-    dot(-25,-10,3,'#fff')
+    if (tier===3 || tier===4 || tier===6) {
+      for (const x of [-14,-6,3,12]) dot(x,27-Math.abs(x)/4,2,'#9c51275e')
+    }
+    oval(-19,-20,10,5,'#fffeeece',-.68)
+    dot(-27,-8,2.5,'#fff')
+    const ink='#341736'
+    c.lineWidth=3.2
+    c.lineCap='round'
+    c.strokeStyle=ink
     for (const side of [-1,1]) {
-      dot(side*13,0,5,'#2a1538')
-      dot(side*13+1,-2,1.8,'#fff')
-      dot(side*22,9,5,'#fb526e9e')
+      const x=side*13
+      if ((tier===2 && side===1) || tier===5) {
+        c.beginPath()
+        c.arc(x,2,5,Math.PI,Math.PI*2)
+        c.stroke()
+      } else {
+        oval(x,0,5,6.5,ink)
+        dot(x-1,-2,2,'#fff')
+      }
+      oval(side*22,9,6,3.8,'#ff5076af')
     }
-    c.lineWidth = 3
-    c.strokeStyle = '#311535'
-    c.beginPath()
-    c.arc(0,7,6,0,Math.PI)
-    c.stroke()
+    if (tier%2) {
+      oval(0,9,7,6,ink)
+      oval(0,12,4,2.5,'#ff84a3')
+    } else {
+      c.beginPath()
+      c.arc(0,6,5,0,Math.PI)
+      c.stroke()
+    }
     c.restore()
   }
-  function draw() {
-    sky('#54c3f8','#ffefae','#ffbd6f')
-    for (const [x,y] of [[50,95],[342,136],[147,264],[550,52]]) {
-      dot(x,y,29,'#fffaed')
-      rect(x-53,y-6,114,25,'#fffaed',13)
+  function garden() {
+    sky('#35c4f5','#b8f2ee','#ffeea5')
+    dot(67,54,46,'#fff9b162')
+    dot(67,54,36,'#ffe87c')
+    dot(64,50,31,'#fff6b4')
+    for (const [x,y] of [[44,100],[387,85],[140,199],[540,138]]) {
+      for (const i of [-1,0,1]) dot(x+i*31,y,30-Math.abs(i)*10,'#fffcf1')
+      rect(x-63,y,126,20,'#fffcf1',10)
     }
-    for (let i=0;i<7;i++) dot(i*105,535-(i%3)*40,122,i%2?'#67bf81':'#99da77')
-    rect(21,94,457,476,'#693838',19)
-    rect(26,99,447,466,'#ffb366',14)
-    rect(left,104,right-left,floor-104,'#fff3cf',8)
+    for (let i=0;i<6;i++) {
+      oval(i*118,516,148,236-i%3*39,'#7ccabc')
+      oval(i*121,532,159,178-i%3*40,'#aadc67')
+      oval(i*128,588,129,126-i%3*34,'#3bb572')
+    }
+    for (let i=0;i<18;i++) {
+      const x=12+i*34,y=578+Math.sin(i*6.7)*10
+      oval(x,y,21,42,i%2?'#0e8765':'#227453',i%2?.8:-.8)
+      if (i%3===1) {
+        for (let j=0;j<5;j++) dot(x+10*Math.cos(j*1.257),y+10*Math.sin(j*1.257),7,'#fffce4')
+        dot(x,y,6,'#ffbd32')
+      }
+    }
+    rect(19,94,461,476,'#86423e',20)
+    rect(24,98,451,466,'#ffc26a',16)
+    rect(28,100,443,458,'#fff2c0',12)
+    rect(left,104,right-left,floor-104,'#9ee4ed',8)
+    c.save()
+    c.beginPath()
+    c.roundRect(left,104,right-left,floor-104,8)
+    c.clip()
+    for (let i=0;i<6;i++) {
+      oval(i*111,520,126,217-i%3*49,'#8dd6b6')
+      oval(i*96,550,115,139-i%3*37,'#b4dc74')
+    }
+    rect(left,104,right-left,floor-104,'#fffce6a8')
+    for (const [x,y] of [[102,198],[365,278],[312,385],[130,466],[254,214]]) {
+      rect(x-2,y-8,4,16,'#ffffffcc',2)
+      rect(x-8,y-2,16,4,'#ffffffcc',2)
+    }
+    rect(41,129,7,123,'#ffffffa1',4)
+    rect(41,264,7,22,'#ffffffa1',4)
+    rect(450,410,7,127,'#ffffffa1',4)
+    c.restore()
+    rect(15,94,469,12,'#86423e',6)
+    rect(18,95,463,8,'#ffdc81',4)
+    rect(21,95,455,3,'#fff9d9',2)
+    rect(487,18,101,126,'#322147',18)
+    rect(490,20,95,119,'#553265',15)
+    rect(490,20,95,36,'#fff4b2',14)
+    label('NEXT',538,39,25,'#4a2148')
+    rect(495,155,85,417,'#442944',32)
+    rect(498,158,79,409,'#fff6cd',29)
+    for (let i=0;i<sizes.length;i++) {
+      const y=187+i*49
+      dot(538,y,23,'#ffcf8d')
+      fruit(538,y,16+i*1.25,i)
+    }
+  }
+  function draw() {
+    garden()
     for (let x=left;x<right-6;x+=15) rect(x,line,8,4,danger?'#fb2051':'#c88c65')
     if (wait<=0) {
       for (let y=100;y<floor;y+=14) dot(aimX,y,2.5,'#663c6e50')
       fruit(aimX,55,sizes[current],current)
     }
     for (const a of pile) fruit(a.x,a.y,a.r,a.tier)
-    rect(487,18,101,122,'#332150',16)
-    label('NEXT',538,42,26,'#ffe997')
-    fruit(538,92,Math.min(sizes[next],32),next)
-    rect(501,159,73,407,'#fff7de',28)
-    for (let i=0;i<sizes.length;i++) fruit(538,188+i*49,15+i*1.5,i)
+    fruit(538,97,Math.min(sizes[next],32),next)
     if (danger) rect(left,96,(right-left)*danger,9,'#ff315d')
     for (const b of bursts) {
       c.globalAlpha = 1-b.t/.6

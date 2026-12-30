@@ -173,3 +173,16 @@ canvas:focus-visible{box-shadow:0 0 0 2px var(--lime)}
 .unavailable .mark{display:none}
 .unavailable .meta:after{content:"Online only";font-size:11px;color:var(--dim);max-width:42px}
 #retry{margin-top:10px}
+#sound[aria-pressed=true]{color:var(--lime)}
+.feature h1.long{font-size:clamp(53px,5.9vw,82px)}
+@media(max-width:600px){
+  .feature h1.long{font-size:11vw}
+  #filters{flex-wrap:wrap}
+  #filters button{font-size:clamp(11px,3.1vw,13px)}
+  .game-head h1{font-size:clamp(25px,7.7vw,32px)}
+}
+#game-sound{display:none}
+@media(max-height:560px) and (orientation:landscape){
+  #game-sound{display:inline-flex}
+  #game-sound[aria-pressed=true]{color:var(--lime)}
+}

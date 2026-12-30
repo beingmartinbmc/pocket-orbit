@@ -4,7 +4,7 @@ import { initial, legal, move, result, chooseMove } from '../games/chess.js'
 import { moves, choosePawn } from '../games/ludo.js'
 import bloom from '../games/bloom.js'
 import switchback from '../games/switchback.js'
-import dash from '../games/dash.js'
+import meet, { events } from '../games/meet.js'
 import hop from '../games/hop.js'
 import starbreak from '../games/starbreak.js'
 import sugar from '../games/sugar.js'
@@ -53,7 +53,7 @@ test('Ludo requires six to enter and an exact finish', () => {
 function simulate(create) {
   let ended='', status='', score=0
   const noop=()=>{}
-  const api={keys:new Set(),tone:noop,score:value=>score=value,status:text=>status=text,end:text=>ended=text}
+  const api={keys:new Set(),effect:noop,score:value=>score=value,status:text=>status=text,end:text=>ended=text}
   const game=create(api)
   return {game, tick(seconds) {
     for(let i=0;i<seconds*60 && !ended;i++) game.update(1/60)
@@ -79,9 +79,41 @@ test('arcade games advance, collisions end runs and the fox can jump', t => {
   const race=simulate(switchback)
   race.game.tap()
   assert.match(race.tick(3).ended,/Crash/)
-  assert.match(simulate(dash).tick(4).ended,/Game over/)
   const fox=simulate(hop)
   fox.game.key(' ')
   assert.equal(fox.tick(.5).ended,'')
   assert.ok(simulate(starbreak).tick(2).score>0)
+})
+
+test('stadium events produce a valid record through keyboard and touch', () => {
+  const records = {}
+  const game = meet({ effect() {}, status() {}, read:()=>records,
+    write: (key,value) => { assert.equal(key,'meet-records'); Object.assign(records,value) } })
+  assert.equal(events.length,12)
+  for (const [i,event] of events.entries()) {
+    game.tap(i%2?450:150,176+Math.floor(i/2)*72)
+    for (let frame=0; frame<5200 && !records[event.name]; frame++) {
+      if (frame%10===0) game.key(frame%20?'ArrowRight':'ArrowLeft')
+      if (event.race) {
+        if (event.relay && frame%12===0) game.key(' ')
+        if (event.hurdles && frame%60===0) game.key(' ')
+      } else if (frame===190 || (event.triple && [238,286].includes(frame)) || (event.launch && frame===206)) {
+        game.tap(460,550)
+      }
+      game.update(1/60)
+    }
+    assert.ok(records[event.name]>0, event.name)
+    game.key('ArrowUp')
+  }
+})
+
+test('missed takeoffs foul and let the player retry', () => {
+  let message
+  const game=meet({effect(){},status:s=>message=s,read:()=>({}),write:()=>assert.fail('Foul cannot be saved')})
+  game.tap(130,315)
+  game.key('ArrowRight')
+  for (let i=0;i<500;i++) game.update(.02)
+  assert.match(message,/Foul/)
+  game.key(' ')
+  assert.match(message,/Take off/)
 })
