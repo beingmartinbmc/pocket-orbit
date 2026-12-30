@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0c12">
+  <meta name="description" content="Play eight free browser games and take them offline with Pocket Orbit.">
+  <title>Pocket Orbit · Arcade</title>
+  <link rel="icon" href="assets/orbit.svg">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <script src="catalog.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="logo" href="#arcade"><img src="assets/orbit.svg" alt="" width="43" height="39"><span>Pocket<span>Orbit</span></span></a>
+      <nav aria-label="Collection">
+        <a href="#arcade"><i data-icon="pad"></i>Arcade</a>
+        <a href="#favorites"><i data-icon="heart"></i>Favorites</a>
+      </nav>
+      <div class="actions">
+        <button id="sound" class="square" aria-label="Sound effects"></button>
+        <button id="offline"><i data-icon="plane"></i><span>Play offline</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="library" aria-label="Game library">
+      <section id="hero" aria-label="Featured games">
+        <img id="cover" src="assets/hero.webp" alt="" fetchpriority="high">
+        <div class="feature">
+          <strong><i data-icon="star"></i>Featured game</strong>
+          <div aria-live="polite"><h1></h1><p></p></div>
+          <div class="row">
+            <a class="primary" id="play"><i data-icon="play"></i>Play now</a>
+            <button class="heart square"></button>
+          </div>
+        </div>
+        <div class="slider">
+          <button class="square" id="prev" aria-label="Previous game"><i data-icon="left"></i></button>
+          <div id="dots"></div>
+          <button class="square" id="next" aria-label="Next game"><i data-icon="right"></i></button>
+        </div>
+      </section>
+      <div class="section-head">
+        <h2><i data-icon="alien"></i><span id="heading">All games</span></h2>
+        <div id="filters" role="group" aria-label="Filter by genre"></div>
+      </div>
+      <div id="cards"></div>
+      <p id="empty" hidden>Tap a heart to add a game to your favorites.</p>
+    </section>
+    <section id="player" aria-labelledby="title" hidden>
+      <div class="game-head">
+        <a id="back" href="#arcade"><i data-icon="left"></i>Back</a>
+        <h1 id="title"></h1>
+        <button id="pause" class="square" aria-label="Pause"><i data-icon="pause"></i></button>
+        <button id="reset" class="square" aria-label="Restart"><i data-icon="reset"></i></button>
+      </div>
+      <div class="stage">
+        <div class="board">
+          <canvas width="1200" height="1200" tabindex="0" aria-describedby="instructions"></canvas>
+          <div id="overlay" hidden>
+            <h2 id="message"></h2>
+            <button id="start" class="primary">Start</button>
+            <a id="leave" href="#arcade">Back to arcade</a>
+          </div>
+        </div>
+        <aside>
+          <div id="modes" hidden role="group" aria-label="Players">
+            <button id="solo">Vs computer</button>
+            <button id="duo">Pass &amp; play</button>
+          </div>
+          <div id="status" role="status"></div>
+          <div id="controls"></div>
+          <button id="retry" class="primary" hidden>Retry online</button>
+          <p id="instructions"></p>
+          <small id="best"></small>
+          <button id="stored"></button>
+        </aside>
+      </div>
+    </section>
+    <noscript>Turn on JavaScript to play Pocket Orbit games.</noscript>
+  </main>
+  <dialog id="downloads" aria-labelledby="offline-title">
+    <div class="row">
+      <h2 id="offline-title"><i data-icon="plane"></i>Play offline</h2>
+      <button class="square" aria-label="Close" id="close"><i data-icon="close"></i></button>
+    </div>
+    <p>Open a game to save it, or save the whole arcade before your flight. Reopen this site in the same browser.</p>
+    <div id="files"></div>
+    <p id="progress" role="status"></p>
+    <button id="save-all" class="primary">Save all games</button>
+    <button id="install" hidden>Install Pocket Orbit</button>
+    <small id="install-tip">For quick access, bookmark this page or use Add to Home Screen in your browser. Clearing site data removes your games.</small>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

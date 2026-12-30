@@ -1,0 +1,224 @@
+const colors = ['#ff448f','#55edff','#ffd449','#92ee46','#ba83ff','#ff8140']
+const directions = { ArrowLeft:-1, ArrowRight:1, ArrowUp:-8, ArrowDown:8 }
+const px = i => 48+i%8*72
+const py = i => 48+Math.floor(i/8)*72
+const randomSweet = () => Math.floor(Math.random()*colors.length)
+const adjacent = (i,j) => j>=0 && j<64 && Math.abs(px(i)-px(j))+Math.abs(py(i)-py(j))===72
+function cell(x,y) {
+  if (x<12 || y<12 || x>=588 || y>=588) return -1
+  return Math.floor((y-12)/72)*8+Math.floor((x-12)/72)
+}
+function swap(board,i,j) {
+  ;[board[i],board[j]] = [board[j],board[i]]
+}
+function matches(board) {
+  const clear = new Set()
+  for (let i=0;i<64;i++) {
+    for (const d of [1,8]) {
+      if (d===1 && i%8>5) continue
+      if (board[i]===board[i+d] && board[i]===board[i+2*d]) {
+        clear.add(i).add(i+d).add(i+2*d)
+      }
+    }
+  }
+  return clear
+}
+function findMove(board) {
+  for (let i=0;i<64;i++) {
+    for (const j of [i+1,i+8]) {
+      if (!adjacent(i,j) || board[i]===board[j]) continue
+      swap(board,i,j)
+      const valid = matches(board).size>0
+      swap(board,i,j)
+      if (valid) return [i,j]
+    }
+  }
+}
+function fill(board) {
+  for (let i=0;i<64;i++) {
+    let sweet = randomSweet()
+    while ((i%8>=2 && board[i-1]===sweet && board[i-2]===sweet) ||
+      (i>=16 && board[i-8]===sweet && board[i-16]===sweet)) {
+      sweet = (sweet+1)%colors.length
+    }
+    board[i] = sweet
+  }
+  // Guarantee one opening even when random generation produces a dead board.
+  if (!findMove(board)) {
+    for (let i=0;i<64;i++) board[i] = (i%8+Math.floor(i/8))%colors.length
+    board[2] = board[9] = 0
+  }
+}
+
+export default function sugar({ c, rect, dot, label, tone, status, score, end }) {
+  const board = [], fall = Array(64).fill(0)
+  fill(board)
+  let hint = findMove(board), cursor = -1, selected = -1, pair, clear = new Set()
+  let moves = 24, points = 0, chain = 0, time = 0, phase = 'idle'
+  function report(extra='') {
+    status(points.toLocaleString() + ' / 1,500 · ' + moves + ' moves' + extra)
+  }
+  report()
+  function attempt(i,j) {
+    if (phase!=='idle' || i<0 || !adjacent(i,j)) return
+    selected = cursor = -1
+    pair = [i,j]
+    time = 0
+    chain = 0
+    phase = 'swap'
+  }
+  function choose(i) {
+    if (phase!=='idle' || i<0) return
+    time = 0
+    if (selected>=0 && adjacent(selected,i)) attempt(selected,i)
+    else selected = selected===i ? -1 : i
+  }
+  function key(k) {
+    if (phase!=='idle') return
+    if (cursor<0) cursor = 27
+    if (k===' ' || k==='Enter') choose(cursor)
+    else if (adjacent(cursor,cursor+directions[k])) cursor += directions[k]
+    time = 0
+  }
+  function pop() {
+    chain++
+    points += clear.size*10*chain
+    score(points)
+    tone(320+chain*130,630+chain*160,.14)
+    report(chain>1 ? ' · ×'+chain : '')
+    phase = 'pop'
+  }
+  function refill() {
+    for (let x=0;x<8;x++) {
+      let dest = x+56
+      for (let i=dest;i>=0;i-=8) {
+        if (clear.has(i)) continue
+        board[dest] = board[i]
+        fall[dest] = py(dest)-py(i)
+        dest -= 8
+      }
+      const distance = py(dest)+24
+      for (;dest>=0;dest-=8) {
+        board[dest] = randomSweet()
+        fall[dest] = distance
+      }
+    }
+    clear.clear()
+    phase = 'fall'
+  }
+  function update(dt) {
+    time += dt
+    if (phase==='swap' && time>=.15) {
+      time = 0
+      swap(board,...pair)
+      clear = matches(board)
+      if (!clear.size) {
+        phase = 'reverse'
+        tone(180,100)
+      } else {
+        moves--
+        pop()
+      }
+    } else if (phase==='reverse' && time>=.15) {
+      swap(board,...pair)
+      phase = 'idle'
+      time = 0
+    } else if (phase==='pop' && time>=.21) {
+      refill()
+      time = 0
+    } else if (phase==='fall' && time>=.25) {
+      time = 0
+      clear = matches(board)
+      if (clear.size) return pop()
+      if (points>=1500 || !moves) return end((points>=1500 ? 'Sweet victory! · ' : 'Out of moves · ')+points,points)
+      hint = findMove(board)
+      if (!hint) {
+        fill(board)
+        hint = findMove(board)
+        report(' · New board')
+      } else report()
+      phase = 'idle'
+    }
+  }
+  function candy(t,x,y,scale) {
+    c.save()
+    c.translate(x,y)
+    c.scale(scale,scale)
+    c.fillStyle = colors[t]
+    c.beginPath()
+    if (t===0) c.arc(0,0,25,0,Math.PI*2)
+    if (t===1) {
+      c.moveTo(0,-28)
+      c.lineTo(24,0)
+      c.lineTo(0,28)
+      c.lineTo(-24,0)
+    }
+    if (t===2) {
+      for (let i=0;i<10;i++) {
+        const r = i%2 ? 16 : 28
+        c.lineTo(Math.sin(i*Math.PI/5)*r,-Math.cos(i*Math.PI/5)*r)
+      }
+    }
+    if (t===3) c.roundRect(-22,-22,44,44,10)
+    if (t===4) c.ellipse(0,0,28,17,-.72,0,Math.PI*2)
+    if (t===5) {
+      c.moveTo(0,-27)
+      c.bezierCurveTo(58,39,-58,39,0,-27)
+    }
+    c.closePath()
+    c.lineJoin = 'round'
+    c.lineWidth = 6
+    c.strokeStyle = '#25123f'
+    c.stroke()
+    c.fill()
+    c.clip()
+    c.lineWidth = 10
+    c.strokeStyle = '#65003946'
+    c.stroke()
+    if (t===0 || t===4) {
+      c.rotate(t===0 ? .55 : -.72)
+      for (const x of [-15,1]) rect(x,-28,8,56,'#ffffff8c')
+    }
+    rect(-14,-12,12,6,'#ffffffc7',3)
+    dot(-15,-4,2.5,'#ffffffad')
+    c.restore()
+  }
+  function draw() {
+    rect(0,0,600,600,'#201437')
+    for (let i=0;i<64;i++) {
+      let color = (Math.floor(i/8)+i)%2 ? '#42215f' : '#512a70'
+      if (phase==='idle' && time>5 && hint.includes(i)) color = '#975aaf'
+      if (i===cursor) color = '#26acc5'
+      if (i===selected) color = '#ffda57'
+      rect(px(i)-35,py(i)-35,70,70,color,11)
+    }
+    for (let i=0;i<64;i++) {
+      let x = px(i), y = py(i), size = 1
+      if (phase==='fall') y -= (1-(time/.25)**2)*fall[i]
+      if ((phase==='swap' || phase==='reverse') && pair.includes(i)) {
+        const other = pair[0]===i ? pair[1] : pair[0]
+        x += (px(other)-x)*time/.15
+        y += (py(other)-y)*time/.15
+      }
+      if (phase==='pop' && clear.has(i)) {
+        size = 1-time/.21
+        for (let j=0;j<6;j++) {
+          const r = 22+time*95
+          dot(x+Math.cos(j*1.05)*r,y+Math.sin(j*1.05)*r,5*size,colors[board[i]])
+        }
+      }
+      candy(board[i],x,y,size)
+    }
+    if (phase==='pop') {
+      const i = [...clear][Math.floor(clear.size/2)]
+      label('+'+clear.size*10*chain,px(i),py(i)-time*65,35)
+    }
+  }
+  return { draw, update, key,
+    tap(x,y) { cursor = -1; choose(cell(x,y)) },
+    swipe(dir,x,y) {
+      const i = cell(x,y)
+      attempt(i,i+directions[dir])
+    }
+  }
+}
