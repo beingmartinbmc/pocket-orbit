@@ -1,21 +1,30 @@
 // Run against a project subpath, including offline deep links in a fresh tab.
-const { chromium } = require('playwright')
+const { chromium, webkit } = require('playwright')
+const engine = process.argv.includes('--webkit') ? webkit : chromium
 const assert = require('node:assert/strict')
-const url = process.argv[2] || 'http://127.0.0.1:4178/pocket-orbit/'
+const url = process.argv.slice(2).find(arg => arg !== '--webkit') || 'http://127.0.0.1:4178/pocket-orbit/'
 const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop']
 
 async function verify(browser) {
-  const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true})
+  const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
   // Observe samples at the real Web Audio output, even on a headless runner.
   await context.addInitScript(() => {
+    // Where the iPhone audio session API is missing, simulate it to check routing
+    // as well as the waveform, which can be nonzero on a silent phone.
+    if (!navigator.audioSession) {
+      Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } })
+    }
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (target, ...args) {
       if (target === this.context.destination) {
+        window.routeAtStartup = navigator.audioSession.type
         const meter = this.context.createAnalyser()
         meter.fftSize = 8192
         connect.call(this, meter)
         const data = new Float32Array(meter.fftSize)
         window.hasSound = () => {
+          // A closed graph retains the analyser's last buffer, even after output stops.
+          if (meter.context.state !== 'running') return false
           meter.getFloatTimeDomainData(data)
           return data.some(sample => Math.abs(sample) > .001)
         }
@@ -39,7 +48,9 @@ async function verify(browser) {
   await page.waitForSelector('#stored.ready')
   await page.waitForSelector('#start')
   await page.tap('#start')
+  assert.equal(await page.evaluate(() => window.routeAtStartup), 'playback')
   await page.tap('#pause')
+  assert.equal(await page.evaluate(() => navigator.audioSession.type), 'auto')
   assert.equal(await page.textContent('#message'),'Paused')
   await page.close()
   await context.setOffline(true)
@@ -96,10 +107,12 @@ async function verify(browser) {
       } else if (id==='switchback') {
         await tab.waitForFunction(() => window.hasSound?.())
         await tab.tap('#sound')
+        assert.equal(await tab.evaluate(() => navigator.audioSession.type), 'auto')
         await tab.waitForTimeout(280)
         assert.equal(await tab.evaluate(() => window.hasSound()),false,'mute stops engine')
         await tab.setViewportSize({width:844,height:390})
         await tab.tap('#game-sound')
+        assert.equal(await tab.evaluate(() => navigator.audioSession.type), 'playback')
         await tab.waitForFunction(() => window.hasSound?.())
       } else {
         await tap(300,380)
@@ -111,6 +124,8 @@ async function verify(browser) {
       await tab.waitForTimeout(260)
       assert.equal(await tab.evaluate(() => window.hasSound()),false,'pause stops sound')
       await tab.tap('#start')
+      assert.equal(await tab.evaluate(() => navigator.audioSession.type), 'playback')
+      if (id==='switchback') await tab.waitForFunction(() => window.hasSound?.())
     }
     await tab.waitForFunction(() => window.heardSound)
     assert.equal(await tab.evaluate(() => document.body.scrollWidth <= innerWidth),true,id)
@@ -121,6 +136,6 @@ async function verify(browser) {
   await context.close()
 }
 ;(async()=>{
-  const browser=await chromium.launch()
+  const browser=await engine.launch()
   try { await verify(browser) } finally { await browser.close() }
 })()

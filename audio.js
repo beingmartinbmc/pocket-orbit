@@ -1,11 +1,28 @@
 // Local Web Audio effects. A gesture unlocks the context even on deep-linked games.
-function arcadeSound(enabled) {
-  let context, output, noise, engine
+function arcadeSound(enabled, notify) {
+  let context, output, noise, engine, previousType
+  let warned = false
   const Audio = window.AudioContext || window.webkitAudioContext
+  function blocked() {
+    if (!warned) notify('Audio could not start. Tap the speaker off and back on to retry.')
+    warned = true
+  }
   function unlock() {
-    if (!enabled || !Audio) return
+    if (!enabled) return
+    if (!Audio) return blocked()
+    if (context?.state === 'closed') release()
     if (!context) {
-      context = new Audio()
+      // WebKit can mute an ambient Web Audio graph with the iPhone ringer.
+      // Select the media route before opening the device on a game gesture.
+      if (navigator.audioSession) {
+        const session = navigator.audioSession
+        try {
+          previousType = session.type
+          session.type = 'playback'
+        } catch { previousType = undefined }
+      }
+      try { context = new Audio() }
+      catch { release(); return blocked() }
       output = context.createGain()
       output.gain.value = .72
       output.connect(context.destination)
@@ -13,7 +30,12 @@ function arcadeSound(enabled) {
       const samples = noise.getChannelData(0)
       for (let i=0; i<samples.length; i++) samples[i] = Math.random()*2-1
     }
-    if (context.state !== 'running') context.resume().catch(()=>{})
+    if (context.state !== 'running') {
+      const pending = context
+      pending.resume().catch(() => {
+        if (pending === context && pending.state !== 'running') blocked()
+      })
+    }
   }
   const active = new Set()
   function play(source, at, duration) {
@@ -27,6 +49,16 @@ function arcadeSound(enabled) {
     active.clear()
     engine = null
   }
+  function release() {
+    stop()
+    if (context && context.state !== 'closed') context.close().catch(()=>{})
+    context = output = noise = undefined
+    if (previousType !== undefined) {
+      try { navigator.audioSession.type = previousType }
+      catch { /* Some embedded browsers only allow changes during a tap. */ }
+      previousType = undefined
+    }
+  }
   function motorOff() {
     if (!engine) return
     for (const part of engine.parts) part.stop()
@@ -34,8 +66,9 @@ function arcadeSound(enabled) {
   }
   function toggle(on) {
     enabled = on
+    warned = false
     if (on) unlock()
-    else stop()
+    else release()
   }
   // Sweeping filtered noise makes wind, impacts and other non-pitched sounds.
   function effect(name) {
@@ -137,5 +170,5 @@ function arcadeSound(enabled) {
     engine.parts[0].frequency.setTargetAtTime(rpm,now,.055)
     engine.parts[1].frequency.setTargetAtTime(rpm*2.025,now,.055)
   }
-  return { effect, motor, motorOff, unlock, stop, toggle }
+  return { effect, motor, motorOff, unlock, stop, release, toggle }
 }

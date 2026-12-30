@@ -64,7 +64,7 @@ export function mount(game, create, { $, audio, read, write }) {
   }
   function show(mode, text, action) {
     cancelAnimationFrame(frame)
-    if (mode !== 'ended') audio.stop()
+    if (mode !== 'ended') audio.release()
     keys.clear()
     gesture = null
     phase = mode
@@ -215,7 +215,7 @@ export function mount(game, create, { $, audio, read, write }) {
     if (!state.update) draw()
   })
   return { pause, destroy() {
-    audio.stop()
+    audio.release()
     events.abort()
     for (const id of ['solo','duo','pause','reset','start','leave']) $('#'+id).onclick = null
     clearTimeout(botTimer)

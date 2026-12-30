@@ -38,10 +38,19 @@ function notify(message) {
   toastTimer = setTimeout(() => $('#toast').hidden = true, 4000)
 }
 let sound = read('sound', true)
-const audio = arcadeSound(sound)
-for (const type of ['pointerdown','pointerup','keydown','click']) {
-  window.addEventListener(type, audio.unlock, { capture:true })
+const audio = arcadeSound(sound, notify)
+for (const type of ['pointerdown','pointerup','touchend','keydown','click']) {
+  window.addEventListener(type, event => {
+    if ($('#player').hidden || $('#downloads').open) return
+    if (type === 'pointerdown' && event.pointerType !== 'mouse') return
+    if (event.target.closest?.('canvas, #controls, #start, #reset, #leave') ||
+        (type === 'keydown' && event.key === 'Escape')) audio.unlock()
+  }, { capture:true, passive:true })
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) audio.release()
+})
+window.addEventListener('pagehide', audio.release)
 function renderSound() {
   for (const button of [$('#sound'), $('#game-sound')]) {
     button.innerHTML = icon(sound ? 'volume' : 'mute')
@@ -54,7 +63,12 @@ $('#sound').onclick = $('#game-sound').onclick = () => {
   write('sound', sound)
   renderSound()
   audio.toggle(sound)
-  audio.effect('on')
+  if (sound) {
+    audio.effect('on')
+    if ($('#player').hidden) setTimeout(() => {
+      if ($('#player').hidden) audio.release()
+    }, 350)
+  }
 }
 renderSound()
 

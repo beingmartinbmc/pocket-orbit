@@ -27,5 +27,9 @@ self.addEventListener('fetch', event => {
   url.hash = ''
   const path = url.href === base ? new URL('index.html', base).href : url.href
   if (!allowed.has(path)) return
-  event.respondWith(caches.match(path, { cacheName }).then(hit => hit || fetch(request)))
+  // An unsaved game can be selected in airplane mode. Give the loader a
+  // failed response instead of rejecting the worker's fetch event in WebKit.
+  event.respondWith(caches.match(path, { cacheName }).then(hit =>
+    hit || fetch(request).catch(() => new Response('Unavailable offline', { status: 503 }))
+  ))
 })

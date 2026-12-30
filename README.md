@@ -48,12 +48,13 @@ With the server running, use a second terminal.
 
 ```sh
 npm ci
-npx playwright install chromium
+npx playwright install chromium webkit
 npm test
 npm run test:offline
+npm run test:offline -- --webkit
 ```
 
-The browser test caches one game, reopens it offline, checks an unsaved game, then saves and launches all eight with networking disabled. Playwright is a development dependency only.
+The browser test runs in Chromium and WebKit. It checks audio routing and mute controls, caches one game, reopens it offline, checks an unsaved game, then saves and launches all eight with networking disabled. Playwright is a development dependency only.
 
 ## Deployment
 
