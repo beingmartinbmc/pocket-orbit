@@ -4,7 +4,7 @@ importScripts('./catalog.js')
 self.addEventListener('install', event => event.waitUntil((async () => {
   const previous = (await caches.keys()).filter(key => key.startsWith(cachePrefix) && key !== cacheName)
   // A player can save another game while this worker waits to activate.
-  // On upgrades, include all eight small modules so those late saves survive.
+  // On upgrades, include all game modules so those late saves survive.
   const keep = previous.length ? games.map(game => gameFile(game.id)) : []
   const cache = await caches.open(cacheName)
   await cache.addAll([...shell, ...keep].map(path => new Request(path, { cache: 'reload' })))

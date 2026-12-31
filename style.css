@@ -26,7 +26,7 @@ nav a[aria-current]::after{content:'';position:absolute;inset:auto 0 -1px;height
 #sound{color:#c4c5d4;background:none;border:none;font-size:18px}
 #offline,#install,#stored{font-size:14px;font-weight:700;background:#1a1b25;padding:11px 16px;border-radius:10px;border:1px solid #30313d}
 main{padding:30px 0 60px}
-#hero{border-radius:22px;overflow:hidden;position:relative;isolation:isolate;aspect-ratio:3.32;min-height:318px;background:#090524;display:flex;align-items:center;box-shadow:inset 0 0 0 1px #ffffff18}
+#hero{width:100%;border-radius:22px;overflow:hidden;position:relative;isolation:isolate;aspect-ratio:3.32;min-height:318px;background:#090524;display:flex;align-items:center;box-shadow:inset 0 0 0 1px #ffffff18}
 #cover,#hero:after{position:absolute;inset:0;height:100%;width:100%;z-index:-2;object-fit:cover;object-position:64% center}
 #hero:after{content:'';z-index:-1;background:linear-gradient(90deg,#100c2c70,transparent 65%);border:1px solid #ffffff17;border-radius:inherit}
 #cover.alt{left:auto;width:70%;mask-image:linear-gradient(90deg,transparent,#000 43%)}
@@ -51,6 +51,9 @@ main{padding:30px 0 60px}
 #dots [aria-current]:after{width:21px;background:var(--lime)}
 .section-head{justify-content:space-between;margin:38px 0 21px;gap:16px}
 #filters{gap:8px}
+@media(min-width:761px) and (max-width:950px){
+  .section-head #filters button{padding:8px 11px}
+}
 #filters button{padding:8px 18px;border-radius:30px;font-size:14px;font-weight:700;color:#bfc0d0;background:#191a23;border:1px solid #272833}
 #filters [aria-pressed=true]{background:var(--lime);color:#151b0c;border-color:var(--lime)}
 #cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
@@ -66,12 +69,14 @@ small{display:block;color:var(--dim);font-size:13px;line-height:1.55}
 .meta .ready{color:var(--lime)}
 #empty{color:var(--dim)}
 dialog{background:#14151f;color:white;border:1px solid #333544;border-radius:20px;padding:25px;width:min(92vw,455px);max-height:90dvh}
+dialog[open]{display:flex;flex-direction:column}
+#files{overflow-y:auto;min-height:85px;overscroll-behavior:contain;scrollbar-width:thin;padding-right:5px}
 dialog::backdrop{background:#03030bc7;backdrop-filter:blur(6px)}
 dialog .row,.file{justify-content:space-between}
 dialog p,#instructions{font-size:15px;color:#c0c1d1;line-height:1.55;margin:15px 0}
 .file{padding:6px 0;gap:12px;font-size:15px}
 .file img{width:55px;aspect-ratio:1.65;object-fit:cover;border-radius:6px}
-.file button{margin-left:auto;min-height:32px;font-size:13px;color:#dedfee}
+.file button{margin-left:auto;flex-shrink:0;min-height:32px;font-size:13px;color:#dedfee}
 #save-all,#install{width:100%;margin-bottom:14px}
 #toast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);background:#333548;border-radius:12px;padding:15px;width:max-content;max-width:90%}
 #player{max-width:935px;margin:auto}
@@ -128,6 +133,9 @@ canvas:focus-visible{box-shadow:0 0 0 2px var(--lime)}
   #status{font-size:16px}
 }
 @media(max-width:600px){
+  dialog{padding:16px}
+  .file{font-size:14px;gap:8px}
+  .file img{width:42px}
   .bar{height:auto;flex-wrap:wrap;gap:0;padding-top:9px}
   nav{order:3;height:45px;width:100%;gap:26px}
   #offline{padding:8px 10px;font-size:13px}
@@ -139,7 +147,7 @@ canvas:focus-visible{box-shadow:0 0 0 2px var(--lime)}
   .feature{width:100%;padding:0 18px 20px}
   .feature h1{font-size:clamp(50px,15vw,70px);margin:8px 0 12px}
   .feature p{font-size:14px;width:100%}
-  .feature strong{font-size:10px}
+  .feature strong{font-size:10px;text-shadow:0 1px 3px #030116,0 0 6px #030116}
   .feature .row{margin-top:15px;gap:8px}
   .primary{font-size:15px;min-height:43px;padding:0 17px}
   .feature .heart{width:43px;height:43px}
@@ -155,6 +163,17 @@ canvas:focus-visible{box-shadow:0 0 0 2px var(--lime)}
   .meta b{font-size:16px}
   .meta small{font-size:12px;margin:0}
   .meta>svg{width:17px}
+}
+@media(max-width:359px){
+  #offline span{display:none}
+  #filters{gap:3px}
+  #filters button{padding-inline:1px}
+  .feature{padding-inline:12px}
+  .slider{right:10px;gap:4px}
+  .slider .square{width:32px;height:32px}
+  .meta{padding:8px}
+  .meta b{font-size:14px}
+  .file img{display:none}
 }
 @media(max-height:560px) and (orientation:landscape){
   body:has(#player:not([hidden])) header{display:none}

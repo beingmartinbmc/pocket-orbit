@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0c12">
-  <meta name="description" content="Play eight free browser games and take them offline with Pocket Orbit.">
+  <meta name="description" content="Play 24 free browser games and take them offline with Pocket Orbit.">
   <title>Pocket Orbit · Arcade</title>
   <link rel="icon" href="assets/orbit.svg">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
@@ -31,7 +31,7 @@
   <main class="wrap">
     <section id="library" aria-label="Game library">
       <section id="hero" aria-label="Featured games">
-        <img id="cover" src="assets/hero.webp" alt="" fetchpriority="high">
+        <img id="cover" src="assets/mecha.webp" alt="" fetchpriority="high">
         <div class="feature">
           <strong><i data-icon="star"></i>Featured game</strong>
           <div aria-live="polite"><h1></h1><p></p></div>
@@ -48,7 +48,7 @@
       </section>
       <div class="section-head">
         <h2><i data-icon="alien"></i><span id="heading">All games</span></h2>
-        <div id="filters" role="group" aria-label="Filter by genre"></div>
+        <div id="filters" role="group" aria-label="Filter games"></div>
       </div>
       <div id="cards"></div>
       <p id="empty" hidden>Tap a heart to add a game to your favorites.</p>
@@ -92,7 +92,7 @@
       <button class="square" aria-label="Close" id="close"><i data-icon="close"></i></button>
     </div>
     <p>Open a game to save it, or save the whole arcade before your flight. Reopen this site in the same browser.</p>
-    <div id="files"></div>
+    <div id="files" role="group" aria-label="Save individual games"></div>
     <p id="progress" role="status"></p>
     <button id="save-all" class="primary">Save all games</button>
     <button id="install" hidden>Install Pocket Orbit</button>

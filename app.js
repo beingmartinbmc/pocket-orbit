@@ -75,7 +75,7 @@ renderSound()
 const byId = id => games.find(g => g.id === id)
 const favorites = new Set(read('favorites', []))
 let category = 'All', featured = 0
-const highlights = ['starbreak', 'meet', 'hop', 'switchback']
+const highlights = ['mecha', 'starbreak', 'karts', 'cove', 'meet', 'hop', 'switchback']
 function heart(button, game) {
   button.innerHTML = icon('heart')
   button.dataset.game = game.id
@@ -92,10 +92,10 @@ function heart(button, game) {
 function feature(index) {
   featured = (index + highlights.length) % highlights.length
   const game = byId(highlights[featured])
-  $('#cover').src = 'assets/' + (featured ? game.id : 'hero') + '.webp'
-  $('#cover').classList.toggle('alt', !!featured)
+  $('#cover').src = 'assets/' + (game.id === 'starbreak' ? 'hero' : game.id) + '.webp'
+  $('#cover').classList.toggle('alt', game.id !== 'starbreak')
   $('.feature h1').textContent = game.name
-  $('.feature h1').classList.toggle('long', game.id === 'meet')
+  $('.feature h1').classList.toggle('long', game.name.length > 10)
   $('.feature p').textContent = game.intro
   $('#play').href = '#' + game.id
   heart($('.feature .heart'), game)
@@ -111,7 +111,7 @@ $('#prev').onclick = () => feature(featured - 1)
 $('#next').onclick = () => feature(featured + 1)
 feature(0)
 
-for (const genre of ['All', 'Action', 'Sports', 'Racing', 'Puzzle', 'Board']) {
+for (const genre of ['All', '’90s', 'Action', 'Sports', 'Racing', 'Puzzle', 'Board']) {
   const button = document.createElement('button')
   button.textContent = genre
   button.onclick = () => { category = genre; renderCards() }
@@ -120,11 +120,12 @@ for (const genre of ['All', 'Action', 'Sports', 'Racing', 'Puzzle', 'Board']) {
 function renderCards() {
   const fav = location.hash === '#favorites'
   $('#hero').hidden = fav
-  $('#heading').textContent = fav ? 'Favorites' : 'All games'
+  $('#heading').textContent = fav ? 'Favorites' : category === '’90s' ? '’90s arcade' : 'All games'
   for (const button of $('#filters').children) button.setAttribute('aria-pressed', button.textContent === category)
   $('#cards').replaceChildren()
   for (const game of games) {
-    if ((fav && !favorites.has(game.id)) || (category !== 'All' && game.genre !== category)) continue
+    if (fav && !favorites.has(game.id)) continue
+    if (category === '’90s' ? !game.retro : category !== 'All' && game.genre !== category) continue
     const card = document.createElement('article')
     card.innerHTML = '<a href="#' + game.id + '"><img alt="" src="assets/' + game.id +
       '.webp"><div class="meta"><div><b>' + game.name + '</b><small>' + game.type +
@@ -133,7 +134,7 @@ function renderCards() {
     $('#cards').append(card)
   }
   $('#empty').hidden = !!$('#cards').childElementCount
-  $('#empty').textContent = category === 'All' ? 'Tap a heart to add a game to your favorites.' : 'No favorites in this genre yet.'
+  $('#empty').textContent = category === 'All' ? 'Tap a heart to add a game to your favorites.' : 'No favorites in this collection yet.'
   updateOffline()
 }
 

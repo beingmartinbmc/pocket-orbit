@@ -1,6 +1,6 @@
 # Pocket Orbit
 
-[Play the arcade](https://beingmartinbmc.github.io/pocket-orbit/) · Eight free browser games, no accounts or ads.
+[Play the arcade](https://beingmartinbmc.github.io/pocket-orbit/) · 24 free browser games, no accounts or ads.
 
 ![Starbreak arcade artwork](assets/hero.webp)
 
@@ -9,6 +9,31 @@
 Open a game online, or choose **Play offline → Save all games**. Wait for **Ready offline** next to each game you want. If installing the app, open the installed version while connected and check its saved games there. Some browsers keep separate storage for installed apps.
 
 Switch to airplane mode, close the tab and reopen the arcade in the same browser to check your setup. Games, personal bests and favorites stay on that device. Browser cleanup, storage pressure or a private session can remove local data. Reopening starts a fresh round.
+
+## The ’90s collection
+
+Select **’90s** in the arcade to find 16 original games inspired by the era. All support touch and keyboard controls.
+
+| Game | How to play |
+| --- | --- |
+| Mecha Clash | Guard, counter and land uppercuts to win three robot duels. |
+| Turbo Karts | Time boosts and beat three rivals over two laps. |
+| Bubble Cove | Bank shots off walls and clear the reef in 35 shots. |
+| Jungle Blitz | Jump barriers and shoot drones on the way to the relay. |
+| Six Hit | Chase 24 runs off 12 balls with three wickets. |
+| Fuse Frenzy | Bomb crates and escape the blast to outlast three rivals. |
+| Gem Drop | Rotate falling gems to connect groups of four. |
+| Steel Patrol | Drive a tank through three waves of ambushes. |
+| Coil Quest | Use the gates, dodge ruins and eat 25 apples. |
+| Street Strikers | Dribble, tackle and shoot. First to three goals wins. |
+| Orbit Pinball | Keep the ball in play and light all six stars for a bonus. |
+| Cheese Chase | Collect every cheese and ring bells to freeze pursuing cats. |
+| Dirt Rivals | Jump rocks and land cleanly in a motocross race. |
+| Mine Camp | Flag mines and uncover the 71 safe squares. |
+| Sky Snap | Photograph flying ducks with six shots per round. |
+| Brick Pulse | Catch power-ups and clear the skyline of bricks. |
+
+## More games
 
 | Game | How to play |
 | --- | --- |
@@ -54,7 +79,7 @@ npm run test:offline
 npm run test:offline -- --webkit
 ```
 
-The browser test runs in Chromium and WebKit. It checks audio routing and mute controls, caches one game, reopens it offline, checks an unsaved game, then saves and launches all eight with networking disabled. Playwright is a development dependency only.
+The browser test runs in Chromium and WebKit. It checks audio routing and mute controls, caches one game, reopens it offline, checks an unsaved game, then saves and launches all 24 games with networking disabled. Playwright is a development dependency only.
 
 ## Deployment
 

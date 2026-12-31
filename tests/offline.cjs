@@ -3,7 +3,9 @@ const { chromium, webkit } = require('playwright')
 const engine = process.argv.includes('--webkit') ? webkit : chromium
 const assert = require('node:assert/strict')
 const url = process.argv.slice(2).find(arg => arg !== '--webkit') || 'http://127.0.0.1:4178/pocket-orbit/'
-const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop']
+const classics = ['mecha','jungle','patrol','fuse','dirt','karts','strikers','six',
+  'gems','cove','mines','brick','coil','cheese','snap','pinball']
+const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop',...classics]
 
 async function verify(browser) {
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
@@ -41,9 +43,19 @@ async function verify(browser) {
   const page = await context.newPage()
   await page.goto(url)
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
-  await page.waitForFunction(() => document.querySelector('#progress').textContent.startsWith('0 of 8'))
-  assert.equal(await page.locator('article').count(),8)
+  await page.waitForFunction(n => document.querySelector('#progress').textContent.startsWith('0 of '+n+' '),ids.length)
+  assert.equal(await page.locator('article').count(),ids.length)
+  await page.tap('#filters button:text-is("’90s")')
+  const filtered = await page.locator('article a').evaluateAll(links=>links.map(link=>link.hash.slice(1)))
+  assert.deepEqual(new Set(filtered),new Set(classics))
+  await page.tap('#filters button:text-is("All")')
+  assert.equal(await page.getAttribute('#play','href'),'#mecha')
+  await page.tap('#next')
+  assert.equal(await page.getAttribute('#play','href'),'#starbreak')
   assert.equal(await page.getAttribute('#sound','aria-pressed'),'true')
+  await page.setViewportSize({width:768,height:1024})
+  assert.equal(await page.evaluate(()=>document.body.scrollWidth <= 768),true,'tablet carousel fits')
+  await page.setViewportSize({width:390,height:844})
   await page.tap('#play')
   await page.waitForSelector('#stored.ready')
   await page.waitForSelector('#start')
@@ -66,7 +78,7 @@ async function verify(browser) {
   await fresh.tap('#back')
   await fresh.tap('#offline')
   await fresh.tap('#save-all')
-  await fresh.waitForFunction(() => document.querySelectorAll('.file button.ready').length===8)
+  await fresh.waitForFunction(n => document.querySelectorAll('.file button.ready').length===n,ids.length)
   await fresh.close()
   await context.setOffline(true)
   for (const id of ids) {
@@ -97,7 +109,11 @@ async function verify(browser) {
       await tap(300,560)
       assert.match(await tab.textContent('#status'),/Blue/)
     } else {
-      if (id==='meet') {
+      if (classics.includes(id)) {
+        await tab.keyboard.press('Space')
+        await tab.waitForFunction(() => window.heardSound)
+        await tap(300,320)
+      } else if (id==='meet') {
         await tap(120,180)
         await tap(120,565)
         assert.match(await tab.textContent('#status'), /100 m sprint/)
