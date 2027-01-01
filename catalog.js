@@ -36,6 +36,12 @@ const classics = [
     help: 'Drag or use ← → to steer. Tap or press Space to serve. Catch power-ups and clear every brick with three balls.' }
 ]
 const games = [
+  { id: 'acorn', name: 'Acorn Siege', genre: 'Puzzle', type: 'Slingshot · 8 forts', live: true,
+    intro: 'Fling acorns, topple towers and clear eight forts of beetle bots.',
+    help: 'Pull the sling back and release, or tap a target. Tap again in flight to burst the acorn. Break wood or hit red kegs to topple beetles. Use ← → for power, ↑ ↓ for angle and Space to fire or burst.' },
+  { id: 'puffwing', name: 'Puffwing', genre: 'Action', type: 'One-tap flight', live: true,
+    intro: 'Glide through floating temples and catch a streak of golden stars.',
+    help: 'Tap, press Space or use ↑ to flap. Pass each gate for a point. Collect stars in a row to earn up to five bonus points per gate. Avoid the columns and the edges of the sky.' },
   ...classics.map(game => ({ ...game, live:true, retro:true })),
   { id: 'meet', name: 'Stadium Stars', genre: 'Sports', type: 'Track & field',
     intro: 'Race the clock, leap over hurdles and launch a javelin in 12 stadium events.',

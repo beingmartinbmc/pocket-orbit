@@ -104,6 +104,9 @@ function arcadeSound(enabled, notify) {
     const ping = (...args) => sweep('sine',...args)
     const chip = (...args) => sweep('square',...args)
     switch (name) {
+      case 'flap': wind(900,3400,.12,.26); sweep('triangle',590,920,.105,.14); break
+      case 'sling': sweep('triangle',270,740,.13,.25); wind(3200,450,.27,.36,.04); break
+      case 'timber': wind(3700,480,.17,.48); ping(215,90,.12,.26); wind(1800,700,.09,.29,.07); break
       case 'chomp': chip(510,205,.08,.08); ping(240,460,.1,.17,.06); break
       case 'bell': ping(1650,1590,.6,.19); ping(2220,2210,.49,.12,.08); break
       case 'shutter': wind(5100,640,.07,.7); wind(3300,900,.1,.55,.085); ping(425,100,.08,.24); break

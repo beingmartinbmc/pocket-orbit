@@ -1,6 +1,6 @@
 # Pocket Orbit
 
-[Play the arcade](https://beingmartinbmc.github.io/pocket-orbit/) · 24 free browser games, no accounts or ads.
+[Play the arcade](https://beingmartinbmc.github.io/pocket-orbit/) · 26 free browser games, no accounts or ads.
 
 ![Starbreak arcade artwork](assets/hero.webp)
 
@@ -9,6 +9,12 @@
 Open a game online, or choose **Play offline → Save all games**. Wait for **Ready offline** next to each game you want. If installing the app, open the installed version while connected and check its saved games there. Some browsers keep separate storage for installed apps.
 
 Switch to airplane mode, close the tab and reopen the arcade in the same browser to check your setup. Games, personal bests and favorites stay on that device. Browser cleanup, storage pressure or a private session can remove local data. Reopening starts a fresh round.
+
+## Acorn Siege and Puffwing
+
+[Acorn Siege](https://beingmartinbmc.github.io/pocket-orbit/#acorn) has eight forts. Drag the sling back and release or tap to aim and fire. Tap a second time for a midair burst. Collapse wooden supports and hit red kegs to clear beetles behind stone. Use the arrow keys to set power and angle, then press Space to fire or burst.
+
+[Puffwing](https://beingmartinbmc.github.io/pocket-orbit/#puffwing) starts on your first flap. Tap, press Space or use the up arrow to fly between temple columns. Get one point per gate and up to five extra points per star by collecting them in succession.
 
 ## The ’90s collection
 
@@ -79,7 +85,7 @@ npm run test:offline
 npm run test:offline -- --webkit
 ```
 
-The browser test runs in Chromium and WebKit. It checks audio routing and mute controls, caches one game, reopens it offline, checks an unsaved game, then saves and launches all 24 games with networking disabled. Playwright is a development dependency only.
+The browser test runs in Chromium and WebKit. It checks audio routing and mute controls, caches one game, reopens it offline, checks an unsaved game, then saves and launches all 26 games with networking disabled. Playwright is a development dependency only.
 
 ## Deployment
 

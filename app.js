@@ -75,7 +75,7 @@ renderSound()
 const byId = id => games.find(g => g.id === id)
 const favorites = new Set(read('favorites', []))
 let category = 'All', featured = 0
-const highlights = ['mecha', 'starbreak', 'karts', 'cove', 'meet', 'hop', 'switchback']
+const highlights = ['acorn', 'puffwing', 'starbreak', 'mecha', 'karts', 'cove', 'meet', 'hop', 'switchback']
 function heart(button, game) {
   button.innerHTML = icon('heart')
   button.dataset.game = game.id

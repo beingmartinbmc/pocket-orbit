@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const url = process.argv.slice(2).find(arg => arg !== '--webkit') || 'http://127.0.0.1:4178/pocket-orbit/'
 const classics = ['mecha','jungle','patrol','fuse','dirt','karts','strikers','six',
   'gems','cove','mines','brick','coil','cheese','snap','pinball']
-const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop',...classics]
+const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop','acorn','puffwing',...classics]
 
 async function verify(browser) {
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
@@ -49,7 +49,9 @@ async function verify(browser) {
   const filtered = await page.locator('article a').evaluateAll(links=>links.map(link=>link.hash.slice(1)))
   assert.deepEqual(new Set(filtered),new Set(classics))
   await page.tap('#filters button:text-is("All")')
-  assert.equal(await page.getAttribute('#play','href'),'#mecha')
+  assert.equal(await page.getAttribute('#play','href'),'#acorn')
+  await page.tap('#next')
+  assert.equal(await page.getAttribute('#play','href'),'#puffwing')
   await page.tap('#next')
   assert.equal(await page.getAttribute('#play','href'),'#starbreak')
   assert.equal(await page.getAttribute('#sound','aria-pressed'),'true')
@@ -109,7 +111,14 @@ async function verify(browser) {
       await tap(300,560)
       assert.match(await tab.textContent('#status'),/Blue/)
     } else {
-      if (classics.includes(id)) {
+      if (id==='acorn') {
+        await tap(443,390)
+        await tab.waitForFunction(() => document.querySelector('#status').textContent.includes('1 bot'))
+        await tap(545,486)
+        await tab.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Fort 2'))
+      } else if (id==='puffwing') {
+        await tap(190,275)
+      } else if (classics.includes(id)) {
         await tab.keyboard.press('Space')
         await tab.waitForFunction(() => window.heardSound)
         await tap(300,320)
