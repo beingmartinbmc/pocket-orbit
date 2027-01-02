@@ -6,10 +6,10 @@ const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
 export default function brick({rect,dot,label,sky,keys,effect,score,status,end}) {
   const blocks=new Set(Array.from({length:40},(_,i)=>i))
   const trail=[], sparks=[], boosts=[]
-  let paddle=300, width=112, lives=3, points=0, wide=0, time=0
+  let level=1, paddle=300, width=112, lives=3, points=0, wide=0, time=0
   let x=300,y=529,vx=0,vy=0
   function report() {
-    status(points+' points · '+lives+' balls · '+(vy ? blocks.size+' bricks' : 'Tap or Space to serve'))
+    status('Level '+level+' · '+points+' pts · '+lives+' balls · '+(vy ? blocks.size+' bricks' : 'Tap or Space to serve'))
   }
   report()
   function aim(tx) {
@@ -19,7 +19,7 @@ export default function brick({rect,dot,label,sky,keys,effect,score,status,end})
   function launch() {
     if (vy) return
     vx=paddle>300?-139:139
-    vy=-340
+    vy=-340-Math.min(140,(level-1)*18)
     effect('jump')
     report()
   }
@@ -32,7 +32,18 @@ export default function brick({rect,dot,label,sky,keys,effect,score,status,end})
     effect('pop')
     score(points)
     report()
-    if (!blocks.size) { effect('cheer'); end('Grid clear · '+points,points) }
+    if (blocks.size) return
+    effect('cheer')
+    level++
+    lives=Math.min(3,lives+1)
+    for (let n=0;n<40;n++) {
+      if (level%3===1 || (n%8+Math.floor(n/8)*level)%5!==0) blocks.add(n)
+    }
+    boosts.length=trail.length=0
+    wide=vx=vy=0
+    x=paddle
+    y=529
+    report()
   }
   function step(dt) {
     const oldY=y
@@ -42,7 +53,7 @@ export default function brick({rect,dot,label,sky,keys,effect,score,status,end})
     if (y<46 && vy<0) vy*=-1
     if (vy>0 && y>=530 && oldY<530 && Math.abs(x-paddle)<=width/2+7) {
       const angle=clamp((x-paddle)/(width/2),-1,1)*1.12
-      const speed=370+(40-blocks.size)*4
+      const speed=370+Math.min(110,(level-1)*18)+(40-blocks.size)*4
       vx=speed*Math.sin(angle)
       vy=-speed*Math.cos(angle)
       y=529
@@ -126,10 +137,10 @@ export default function brick({rect,dot,label,sky,keys,effect,score,status,end})
     }
     rect(5,33,590,6,'#57e8ff',3)
     label(points+' PTS',93,18,24,'#f8f4ff')
-    label('BRICK PULSE',300,18,25,'#ff9add')
+    label('LEVEL '+level,300,18,25,'#ff9add')
     for (let i=0;i<lives;i++) dot(538-i*22,16,7,'#89fff1')
     for (const i of blocks) {
-      const a=px(i),b=py(i),color=colors[Math.floor(i/8)]
+      const a=px(i),b=py(i),color=colors[(Math.floor(i/8)+level-1)%5]
       rect(a-2,b-2,65,32,'#100d2e',6)
       rect(a,b,61,27,color,5)
       rect(a,b+20,61,7,'#42164d70',3)

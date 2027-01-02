@@ -66,13 +66,13 @@ const paint = ['#ff2349','#31e4f9','#ffba2c','#af85ff']
 const metal = { b:'#140f27',n:'#261635',d:'#52375f',g:'#f98e85',a:'#bf1235',m:'#850d40',
   h:'#ff877a',w:'#fff4c1',y:'#ff361b',o:'#ffac61',e:'#9284a2' }
 
-export default function switchback({rect, dot, label, sprite, status, effect, motor, end}) {
+export default function switchback({rect, dot, label, sprite, status, effect, motor, score, end}) {
   let meters = 0, target = -1, lane = -1, coins = 0, next = 94, flash = 0
   let traffic = [], bend = 0, road = 0
-  const speed = () => 41 + meters / 105
+  const speed = () => Math.min(78,41 + meters / 105)
   const points = () => Math.floor(meters) + coins * 60
   function populate() {
-    while (next < Math.min(meters + 390, 2990)) {
+    while (next < meters + 390) {
       const side = next === 94 ? 1 : Math.random() < .5 ? 1 : -1
       traffic.push({z:next, side, color:1+Math.floor(Math.random()*3), taken:false})
       next += 75 + Math.random()*23
@@ -85,11 +85,16 @@ export default function switchback({rect, dot, label, sprite, status, effect, mo
     if (input === ' ') target *= -1
   }
   function update(dt) {
-    meters = Math.min(3000, meters + speed()*dt)
+    const stage=Math.floor(meters/3000)
+    meters+=speed()*dt
+    if (Math.floor(meters/3000)!==stage) {
+      score?.(points())
+      effect?.('cheer')
+    }
     // The verge moves faster than the cars we're overtaking.
     road = meters*1.35
     bend = 115*Math.sin(meters/126)+32*Math.sin(meters/57)
-    motor?.((speed()-41)/29)
+    motor?.(Math.min(1,(speed()-41)/29))
     lane += Math.max(-dt*11,Math.min(dt*11,target-lane))
     flash = Math.max(0,flash-dt)
     traffic = traffic.filter(car => car.z > meters-17)
@@ -108,7 +113,6 @@ export default function switchback({rect, dot, label, sprite, status, effect, mo
         effect?.('coin')
       }
     }
-    if (meters===3000) end('Finish! · '+points()+' pts', points())
   }
   // Ground strips, road furniture and traffic share one moving vanishing point.
   const scale = distance => 46/(distance+46)
@@ -224,14 +228,14 @@ export default function switchback({rect, dot, label, sprite, status, effect, mo
     label(coins,547,40,33,'#ffe974')
     rect(17,548,566,39,'#170c30ef',9)
     rect(31,562,404,12,'#513354')
-    rect(31,562,Math.max(1,404*meters/3000),12,'#ff684b')
-    rect(31+404*meters/3000,560,5,16,'#fff6aa')
+    rect(31,562,Math.max(1,404*(meters%3000)/3000),12,'#ff684b')
+    rect(31+404*(meters%3000)/3000,560,5,16,'#fff6aa')
     label(Math.floor(meters)+' M',509,568,29,'#fff7df')
-    status(Math.floor(meters)+' / 3,000 m · '+points()+' pts')
+    status('Stage '+(1+Math.floor(meters/3000))+' · '+Math.floor(meters)+' m · '+points()+' pts')
   }
   function draw() {
     landscape()
-    const remaining = 3000-meters
+    const remaining = 3000-meters%3000
     if (remaining<390) {
       const k = scale(remaining)
       for (let i=-10; i<10; i++) for (let j=0; j<2; j++) {
@@ -253,5 +257,5 @@ export default function switchback({rect, dot, label, sprite, status, effect, mo
     if (flash>0) label('+60',x,324+flash*100,40,'#fff174')
     hud()
   }
-  return {key, update, draw, swipe:key, tap:()=>key(' '), controls:{ArrowLeft:'← Left', ArrowRight:'Right →'}}
+  return {key, update, draw, instantSwipe:true, swipe:key, tap:()=>key(' '), controls:{ArrowLeft:'← Left', ArrowRight:'Right →'}}
 }

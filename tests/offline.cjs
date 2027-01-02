@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const url = process.argv.slice(2).find(arg => arg !== '--webkit') || 'http://127.0.0.1:4178/pocket-orbit/'
 const classics = ['mecha','jungle','patrol','fuse','dirt','karts','strikers','six',
   'gems','cove','mines','brick','coil','cheese','snap','pinball']
-const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop','acorn','puffwing',...classics]
+const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop','acorn','puffwing','metro','relic','xiangqi','gomoku','connect',...classics]
 
 async function verify(browser) {
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
@@ -48,10 +48,12 @@ async function verify(browser) {
   await page.tap('#filters button:text-is("’90s")')
   const filtered = await page.locator('article a').evaluateAll(links=>links.map(link=>link.hash.slice(1)))
   assert.deepEqual(new Set(filtered),new Set(classics))
+  await page.tap('#filters button:text-is("Chinese")')
+  assert.equal(await page.locator('article').count(),3)
   await page.tap('#filters button:text-is("All")')
-  assert.equal(await page.getAttribute('#play','href'),'#acorn')
+  assert.equal(await page.getAttribute('#play','href'),'#metro')
   await page.tap('#next')
-  assert.equal(await page.getAttribute('#play','href'),'#puffwing')
+  assert.equal(await page.getAttribute('#play','href'),'#relic')
   await page.tap('#next')
   assert.equal(await page.getAttribute('#play','href'),'#starbreak')
   assert.equal(await page.getAttribute('#sound','aria-pressed'),'true')
@@ -94,7 +96,36 @@ async function verify(browser) {
     async function tap(x,y) {
       await tab.touchscreen.tap(board.x+board.width*x/600,board.y+board.height*y/600)
     }
-    if (id==='chess') {
+    async function swipe(x,y,dx,dy) {
+      const pos=(x,y)=>({x:board.x+board.width*x/600, y:board.y+board.height*y/600})
+      const from=pos(x,y), to=pos(x+dx,y+dy)
+      if (engine===chromium) {
+        const session=await context.newCDPSession(tab)
+        const touch=(type,touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+        await touch('touchStart',[from])
+        await touch('touchMove',[to])
+        if (id==='relic') await tab.waitForFunction(()=>window.heardSound)
+        await touch('touchEnd',[])
+        await session.detach()
+      } else {
+        await tab.mouse.move(from.x,from.y)
+        await tab.mouse.down()
+        await tab.mouse.move(to.x,to.y,{steps:3})
+        await tab.mouse.up()
+      }
+    }
+    if (id==='xiangqi' || id==='gomoku') {
+      const move=async()=>{
+        if (id==='xiangqi') { await tap(300,387); await tap(300,329) }
+        else await tap(300,300)
+      }
+      await move()
+      await tab.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Computer'))
+      await tab.waitForFunction(s=>document.querySelector('#status').textContent===s,id==='xiangqi'?'Red to move':'Black to move')
+      await tab.tap('#duo')
+      await move()
+      assert.equal(await tab.textContent('#status'),id==='xiangqi'?'Black to move':'White to move')
+    } else if (id==='chess') {
       await tap(338,488)
       await tap(338,338)
       await tab.waitForFunction(() => document.querySelector('#status').textContent.includes('Computer'))
@@ -111,8 +142,33 @@ async function verify(browser) {
       await tap(300,560)
       assert.match(await tab.textContent('#status'),/Blue/)
     } else {
-      if (id==='acorn') {
-        await tap(443,390)
+      if (id==='metro' || id==='relic') {
+        await swipe(300,390,0,-150)
+        await swipe(300,230,0,140)
+        await swipe(285,320,140,0)
+        await swipe(370,320,-140,0)
+        if (id==='metro') {
+          await swipe(285,320,140,0)
+          // The first barrier at 46 m catches anyone still in the middle lane.
+          await tab.waitForFunction(()=>parseInt(document.querySelector('#status').textContent)>=50)
+        } else {
+          await swipe(300,390,0,-150)
+          await tab.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Gate 2 · Slide · 3 HP'))
+        }
+      } else if (id==='connect') {
+        await tap(511,33)
+        assert.match(await tab.textContent('#status'),/gold pair/)
+      } else if (id==='six') {
+        await tab.tap('#controls button:text-is("Mode")')
+        assert.match(await tab.textContent('#status'),/Nets/)
+        await swipe(390,335,-116,0)
+      } else if (id==='bloom') {
+        await tap(538,97)
+        await tap(170,220)
+        await tap(280,240)
+      } else if (id==='acorn') {
+        // Hit the bottom support so a surviving crate cannot clip the second shot.
+        await tap(443,480)
         await tab.waitForFunction(() => document.querySelector('#status').textContent.includes('1 bot'))
         await tap(545,486)
         await tab.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Fort 2'))
@@ -127,8 +183,8 @@ async function verify(browser) {
         await tap(120,565)
         assert.match(await tab.textContent('#status'), /100 m sprint/)
       } else if (id==='sugar') {
-        await tap(48,48)
-        await tap(120,48)
+        await swipe(264,264,72,0)
+        await tab.waitForFunction(()=>document.querySelector('#status').textContent.includes('23 moves'))
       } else if (id==='switchback') {
         await tab.waitForFunction(() => window.hasSound?.())
         await tab.tap('#sound')

@@ -11,54 +11,138 @@ function cell(x,y) {
 function swap(board,i,j) {
   ;[board[i],board[j]] = [board[j],board[i]]
 }
-function matches(board) {
-  const clear = new Set()
-  for (let i=0;i<64;i++) {
-    for (const d of [1,8]) {
-      if (d===1 && i%8>5) continue
-      if (board[i]===board[i+d] && board[i]===board[i+2*d]) {
-        clear.add(i).add(i+d).add(i+2*d)
-      }
+// A rainbow has no match color. Every other special still matches its original sweet.
+function runs(board) {
+  const lines=[]
+  for (const step of [1,8]) {
+    for (let i=0;i<64;i++) {
+      const color=board[i].color
+      if (color<0 || (adjacent(i,i-step) && board[i-step].color===color)) continue
+      const cells=[i]
+      for (let j=i+step;adjacent(j-step,j) && board[j].color===color;j+=step) cells.push(j)
+      if (cells.length>=3) lines.push(cells)
     }
   }
-  return clear
+  return lines
 }
+const combo = (a,b) => a.power==='rainbow' || b.power==='rainbow' || !!(a.power && b.power)
+
+// Resolve a swapped board without mutating it. New specials survive the current wave.
+export function resolve(board, pair=[]) {
+  const clear=new Set(), created=new Map(), bursts=[]
+  const [i,j]=pair, a=board[i], b=board[j]
+  const combined=pair.length && combo(a,b)
+  function blast(at,kind,radius=1) {
+    bursts.push({at,kind,radius})
+    if (kind==='rainbow') {
+      const counts=colors.map(()=>0)
+      for (const sweet of board) if (sweet.color>=0) counts[sweet.color]++
+      const chosen=counts.indexOf(Math.max(...counts))
+      board.forEach(({color},n)=>{if (color===chosen) clear.add(n)})
+      return
+    }
+    board.forEach((_,n)=>{
+      const x=Math.abs(n%8-at%8), y=Math.abs((n>>3)-(at>>3))
+      if (kind==='row' && !y || kind==='column' && !x ||
+          kind==='wrap' && Math.max(x,y)<=radius ||
+          kind==='cross' && Math.min(x,y)<radius) clear.add(n)
+    })
+  }
+  if (combined) {
+    clear.add(i).add(j)
+    if (a.power==='rainbow' || b.power==='rainbow') {
+      const other=a.power==='rainbow'?b:a
+      bursts.push({at:j,kind:'rainbow',radius:1})
+      board.forEach((sweet,n)=>{
+        if (other.power==='rainbow') clear.add(n)
+        else if (sweet.color===other.color) {
+          clear.add(n)
+          if (other.power && (pair.includes(n) || !sweet.power)) blast(n,other.power)
+        }
+      })
+    } else if (a.power==='wrap' && b.power==='wrap') blast(j,'wrap',2)
+    else blast(j,'cross',a.power==='wrap' || b.power==='wrap'?2:1)
+  } else {
+    const lines=runs(board)
+    for (const line of lines) for (const n of line) clear.add(n)
+    // Merge intersecting lines into one shape, with five in a line taking priority.
+    while (lines.length) {
+      let longest=lines.pop(), crossing
+      const group=new Set(longest)
+      for (let k=lines.length-1;k>=0;k--) {
+        const intersection=lines[k].find(n=>group.has(n))
+        if (intersection===undefined) continue
+        crossing=intersection
+        const [line]=lines.splice(k,1)
+        for (const n of line) group.add(n)
+        if (line.length>longest.length) longest=line
+        k=lines.length
+      }
+      if (crossing===undefined && longest.length<4) continue
+      let power=longest[1]-longest[0]===1?'row':'column'
+      if (longest.length>=5) power='rainbow'
+      else if (crossing!==undefined) power='wrap'
+      const moved=[j,i].find(n=>longest.includes(n))
+      const at=power==='wrap'?crossing:moved ?? longest[Math.floor(longest.length/2)]
+      created.set(at,{color:power==='rainbow'?-1:board[at].color,power})
+    }
+  }
+  // Set iteration visits new additions once, so overlapping blasts chain without loops.
+  for (const n of clear) {
+    if (board[n].power && !(combined && pair.includes(n))) blast(n,board[n].power)
+  }
+  for (const n of created.keys()) clear.delete(n)
+  return {clear,created,bursts}
+}
+
 function findMove(board) {
+  let hint
   for (let i=0;i<64;i++) {
     for (const j of [i+1,i+8]) {
-      if (!adjacent(i,j) || board[i]===board[j]) continue
+      if (!adjacent(i,j)) continue
+      if (combo(board[i],board[j])) return [i,j]
+      if (hint || board[i].color===board[j].color) continue
       swap(board,i,j)
-      const valid = matches(board).size>0
+      if (runs(board).length) hint=[i,j]
       swap(board,i,j)
-      if (valid) return [i,j]
     }
   }
+  return hint
 }
 function fill(board) {
   for (let i=0;i<64;i++) {
-    let sweet = randomSweet()
-    while ((i%8>=2 && board[i-1]===sweet && board[i-2]===sweet) ||
-      (i>=16 && board[i-8]===sweet && board[i-16]===sweet)) {
-      sweet = (sweet+1)%colors.length
+    let color=randomSweet()
+    while ((i%8>=2 && board[i-1].color===color && board[i-2].color===color) ||
+      (i>=16 && board[i-8].color===color && board[i-16].color===color)) {
+      color=(color+1)%colors.length
     }
-    board[i] = sweet
+    board[i]={color}
   }
-  // Guarantee one opening even when random generation produces a dead board.
-  if (!findMove(board)) {
-    for (let i=0;i<64;i++) board[i] = (i%8+Math.floor(i/8))%colors.length
-    board[2] = board[9] = 0
-  }
+  // The opening pair also guarantees a move on a reshuffled board.
+  board[27].power='row'
+  board[28].power='wrap'
 }
 
-export default function sugar({ c, rect, dot, label, effect, status, score, end }) {
+export default function sugar({ c, rect, dot, label, effect, status, score, end, read, write }) {
   const board = [], fall = Array(64).fill(0)
-  fill(board)
-  let hint = findMove(board), cursor = -1, selected = -1, pair, clear = new Set()
-  let moves = 24, points = 0, chain = 0, time = 0, phase = 'idle'
+  const progress=read?.('sugar-progress',null)
+  let level=progress?.level || 1, bank=progress?.bank || 0
+  let hint, cursor, selected, pair, clear, bursts, created
+  let moves, target, points, chain, time, phase
   function report(extra='') {
-    status(points.toLocaleString() + ' / 1,500 · ' + moves + ' moves' + extra)
+    status('Level '+level+' · '+points.toLocaleString()+' / '+target.toLocaleString()+' · '+moves+' moves'+extra)
   }
-  report()
+  function begin() {
+    fill(board)
+    hint=findMove(board)
+    cursor=selected=-1
+    target=1500+Math.min(10,level-1)*50
+    moves=24
+    points=time=0
+    phase='idle'
+    report()
+  }
+  begin()
   function attempt(i,j) {
     if (phase!=='idle' || i<0 || !adjacent(i,j)) return
     selected = cursor = -1
@@ -82,38 +166,46 @@ export default function sugar({ c, rect, dot, label, effect, status, score, end 
   }
   function pop() {
     chain++
-    points += clear.size*10*chain
-    score(points)
-    effect?.('pop')
-    report(chain>1 ? ' · ×'+chain : '')
-    phase = 'pop'
+    points+=clear.size*10*chain
+    score(bank+points)
+    effect?.(bursts.length?'power':created.size?'merge':'pop')
+    const kind=created.values().next().value?.power
+    const name={row:'Stripe',column:'Stripe',wrap:'Wrap',rainbow:'Rainbow'}[kind]
+    report(bursts.length?' · Blast!':name?' · '+name+'!':chain>1?' · ×'+chain:'')
+    phase='pop'
   }
   function refill() {
+    for (const [at,candy] of created) board[at]=candy
     for (let x=0;x<8;x++) {
-      let dest = x+56
+      let dest=x+56
       for (let i=dest;i>=0;i-=8) {
         if (clear.has(i)) continue
-        board[dest] = board[i]
-        fall[dest] = py(dest)-py(i)
-        dest -= 8
+        board[dest]=board[i]
+        fall[dest]=py(dest)-py(i)
+        dest-=8
       }
-      const distance = py(dest)+24
+      const distance=py(dest)+24
       for (;dest>=0;dest-=8) {
-        board[dest] = randomSweet()
-        fall[dest] = distance
+        // Avoid runaway refills on long chains, even with a repeating random source.
+        let color=randomSweet()
+        if (chain>=6) {
+          while ((dest<48 && board[dest+8].color===color && board[dest+16].color===color) ||
+            (x>=2 && board[dest-1].color===color && board[dest-2].color===color)) color=(color+1)%colors.length
+        }
+        board[dest]={color}
+        fall[dest]=distance
       }
     }
-    clear.clear()
-    phase = 'fall'
+    phase='fall'
   }
   function update(dt) {
-    time += dt
+    time+=dt
     if (phase==='swap' && time>=.15) {
-      time = 0
+      time=0
       swap(board,...pair)
-      clear = matches(board)
+      ;({clear,created,bursts}=resolve(board,pair))
       if (!clear.size) {
-        phase = 'reverse'
+        phase='reverse'
         effect?.('invalid')
       } else {
         moves--
@@ -121,23 +213,33 @@ export default function sugar({ c, rect, dot, label, effect, status, score, end 
       }
     } else if (phase==='reverse' && time>=.15) {
       swap(board,...pair)
-      phase = 'idle'
-      time = 0
-    } else if (phase==='pop' && time>=.21) {
+      phase='idle'
+      time=0
+    } else if (phase==='pop' && time>=.32) {
       refill()
-      time = 0
+      time=0
     } else if (phase==='fall' && time>=.25) {
-      time = 0
-      clear = matches(board)
+      time=0
+      ;({clear,created,bursts}=resolve(board))
       if (clear.size) return pop()
-      if (points>=1500 || !moves) return end((points>=1500 ? 'Sweet victory! · ' : 'Out of moves · ')+points,points)
-      hint = findMove(board)
+      if (points>=target) {
+        bank+=points
+        effect?.('cheer')
+        phase='won'
+        write?.('sugar-progress',{level:level+1,bank})
+        return
+      }
+      if (!moves) return end('Out of moves · Retry level '+level,bank+points)
+      hint=findMove(board)
       if (!hint) {
         fill(board)
-        hint = findMove(board)
+        hint=findMove(board)
         report(' · New board')
       } else report()
-      phase = 'idle'
+      phase='idle'
+    } else if (phase==='won' && time>=1.4) {
+      level++
+      begin()
     }
   }
   const dark = ['#c41659','#0372cb','#eb7200','#22952c','#7123cc','#cb271a']
@@ -214,12 +316,70 @@ export default function sugar({ c, rect, dot, label, effect, status, score, end 
     g.fill()
     return image
   }
+  function powerArt(power,x,y,size) {
+    c.save()
+    c.translate(x,y)
+    c.scale(size,size)
+    if (power==='rainbow') {
+      dot(0,1,31,'#260e49')
+      dot(0,0,29,'#fff8ce')
+      dot(0,0,26,'#39085c')
+      for (let i=0;i<6;i++) {
+        const a=i*Math.PI/3+time*.8
+        dot(Math.cos(a)*18,Math.sin(a)*18,6,colors[i])
+        dot(Math.cos(a)*18-1,Math.sin(a)*18-2,2,'#fff')
+      }
+      label('★',0,2,21,'#fffad2','sans-serif')
+    } else if (power==='wrap') {
+      rect(-7,-27,14,54,'#792951',3)
+      rect(-27,-7,54,14,'#792951',3)
+      rect(-4,-26,8,52,'#ffe26b',2)
+      rect(-26,-4,52,8,'#ffe26b',2)
+      for (const side of [-1,1]) {
+        dot(side*9,-20,10,'#742554')
+        dot(side*9,-20,7,'#ffde57')
+        dot(side*9,-20,3,'#de7051')
+      }
+      dot(0,-15,6,'#fff8e6')
+      dot(0,0,6,'#fff')
+    } else {
+      if (power==='column') c.rotate(Math.PI/2)
+      for (const offset of [-8,0,8]) {
+        rect(-20,offset-3,40,6,'#592352',2)
+        rect(-20,offset-2,40,4,'#fff',2)
+      }
+      for (const side of [-1,1]) {
+        for (let i=0;i<4;i++) rect(side*(20+i*3)-2,-10+i*2.5,4,20-i*5,i===3?'#fff8ac':'#fff')
+      }
+    }
+    c.restore()
+  }
+  function blastArt() {
+    c.save()
+    c.globalAlpha=.85*(1-time/.32)
+    for (const {at,kind,radius} of bursts) {
+      const x=px(at), y=py(at)
+      for (let offset=1-radius;offset<radius;offset++) {
+        if (kind==='row' || kind==='cross') rect(12,y-6+offset*72,576,12,'#fffb9d',5)
+        if (kind==='column' || kind==='cross') rect(x-6+offset*72,12,12,576,'#c4fffe',5)
+      }
+      if (kind==='wrap' || kind==='rainbow') {
+        c.strokeStyle=kind==='wrap'?'#ffcd6b':'#fff9e8'
+        c.lineWidth=8
+        c.beginPath()
+        c.arc(x,y,12+time*255*radius,0,2*Math.PI)
+        c.stroke()
+      }
+    }
+    c.restore()
+  }
   function draw() {
     rect(0,0,600,600,'#ff8ac8')
     rect(4,4,592,592,'#82369f',14)
     rect(9,9,582,582,'#2e144f',12)
     for (let i=0;i<64;i++) {
       let color = (Math.floor(i/8)+i)%2 ? '#482464' : '#592d79'
+      if (board[i].power) color='#854a94'
       if (phase==='idle' && time>5 && hint.includes(i)) color = '#aa5da8'
       if (i===cursor) color = '#26acc5'
       if (i===selected) color = '#ffda57'
@@ -237,21 +397,30 @@ export default function sugar({ c, rect, dot, label, effect, status, score, end 
         y += (py(other)-y)*time/.15
       }
       if (phase==='pop' && clear.has(i)) {
-        size = 1-time/.21
+        size = 1-time/.32
         for (let j=0;j<6;j++) {
           const r = 22+time*95
-          dot(x+Math.cos(j*1.05)*r,y+Math.sin(j*1.05)*r,5*size,colors[board[i]])
+          dot(x+Math.cos(j*1.05)*r,y+Math.sin(j*1.05)*r,5*size,colors[board[i].color] || '#ffd846')
         }
       }
-      const t = board[i]
+      const t = Math.max(0,board[i].color)
       candyArt[t] ??= paint(t)
       c.drawImage(candyArt[t],x-36*size,y-36*size,72*size,72*size)
+      if (board[i].power) powerArt(board[i].power,x,y,size)
+    }
+    if (phase==='won') {
+      rect(0,0,600,600,'#200b359c')
+      rect(98,216,404,166,'#491a6e',24)
+      label('Level '+level+' clear!',300,270,53,'#fff9ae')
+      label('Next up · Level '+(level+1),300,328,34)
     }
     if (phase==='pop') {
+      blastArt()
       const i = [...clear][Math.floor(clear.size/2)]
-      const bonus='+'+clear.size*10*chain
-      label(bonus,px(i),py(i)-time*65+3,40,'#481542')
-      label(bonus,px(i),py(i)-time*65,40,'#fff8ce')
+      const bonus=(bursts.length>1?'Combo!  ':'')+'+'+clear.size*10*chain
+      const x=Math.max(135,Math.min(465,px(i))), y=Math.max(28,py(i)-time*65)
+      label(bonus,x,y+3,40,'#481542')
+      label(bonus,x,y,40,'#fff8ce')
     }
   }
   return { draw, update, key,

@@ -7,31 +7,42 @@ const clamp = (x,r) => Math.max(left+r, Math.min(right-r,x))
 export default function bloom({ c, rect, dot, sky, label, keys, effect, status, score, end }) {
   const pile = [], bursts = []
   let current = pick(), next = pick(), aimX = 250, wait = 0, danger = 0, points = 0
-  status('Score 0 · Grow a watermelon')
+  let queued, swapped=false, harvests=0, chain=0, combo=0
+  function report() {
+    status('Score '+points+' · '+(harvests?'Melons '+harvests:'Grow a watermelon')+(chain>1?' · ×'+chain:''))
+  }
+  report()
 
   function aim(x) { aimX = clamp(x,sizes[current]) }
   function drop(x = aimX) {
-    if (wait>0) return
     aim(x)
-    pile.push({ x:aimX, y:55, vx:0, vy:80, r:sizes[current], tier:current, age:0 })
+    if (wait>0) {
+      queued=aimX
+      return
+    }
+    // A slight roll keeps unequal fruit from balancing vertically forever.
+    pile.push({ x:aimX, y:55, vx:aimX>250?-6:6, vy:80, r:sizes[current], tier:current, age:0 })
     effect?.('drop')
     current = next
     next = pick()
     aim(aimX)
-    wait = .42
+    swapped=false
+    wait=.32
   }
   function merge(a,b) {
     const tier = a.tier+1
     a.x = clamp((a.x+b.x)/2,sizes[tier])
     a.y = Math.min(floor-sizes[tier],(a.y+b.y)/2)
     Object.assign(a,{ tier, r:sizes[tier], age:0, vx:(a.vx+b.vx)/3, vy:-95 })
-    const gain = 5 * 2**tier
+    chain=combo>0?chain+1:1
+    combo=.78
+    if (tier===sizes.length-1) harvests++
+    const gain = 5 * 2**tier * chain
     points += gain
     score(points)
-    status('Score ' + points + ' · Grow a watermelon')
+    report()
     bursts.push({ x:a.x, y:a.y, t:0, gain, r:a.r })
-    effect?.('merge')
-    if (tier===sizes.length-1) end('Watermelon! · '+points,points)
+    effect?.(tier===sizes.length-1?'harvest':'merge')
   }
 
   // Resolve overlap in inverse proportion to the area of each fruit.
@@ -43,16 +54,19 @@ export default function bloom({ c, rect, dot, sky, label, keys, effect, status, 
       a.y += a.vy*dt
       a.vx *= .994
     }
+    // Leave the ripe melon on display briefly, then free space for the next crop.
+    for (let i=pile.length-1;i>=0;i--) {
+      if (pile[i].tier===sizes.length-1 && pile[i].age>.85) pile.splice(i,1)
+    }
     for (let pass=0; pass<3; pass++) {
       for (let i=0; i<pile.length; i++) {
         const a = pile[i]
         for (let j=pile.length-1; j>i; j--) {
           const b = pile[j], dx = b.x-a.x, dy = b.y-a.y, sum = a.r+b.r
           if (dx*dx+dy*dy >= sum*sum) continue
-          if (a.tier===b.tier) {
+          if (a.tier===b.tier && a.tier<sizes.length-1) {
             pile.splice(j,1)
             merge(a,b)
-            if (a.tier===sizes.length-1) return true
             continue
           }
           const dist = Math.hypot(dx,dy), nx = dist ? dx/dist : 1, ny = dist ? dy/dist : 0
@@ -77,7 +91,7 @@ export default function bloom({ c, rect, dot, sky, label, keys, effect, status, 
       }
     }
     danger = pile.some(a=>a.age>.7 && a.y-a.r<line) ? danger+dt : 0
-    if (danger>1) {
+    if (danger>1.8) {
       end('Basket full · '+points,points)
       return true
     }
@@ -85,6 +99,11 @@ export default function bloom({ c, rect, dot, sky, label, keys, effect, status, 
   function update(dt) {
     aim(aimX + (Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*dt*355)
     wait -= dt
+    if (wait<=0 && queued!==undefined) {
+      drop(queued)
+      queued=undefined
+    }
+    if (combo>0 && (combo-=dt)<=0) { chain=0; report() }
     for (const b of bursts) b.t += dt
     while (bursts[0]?.t>.6) bursts.shift()
     const steps = Math.ceil(dt*120)
@@ -205,7 +224,7 @@ export default function bloom({ c, rect, dot, sky, label, keys, effect, status, 
     rect(487,18,101,126,'#322147',18)
     rect(490,20,95,119,'#553265',15)
     rect(490,20,95,36,'#fff4b2',14)
-    label('NEXT',538,39,25,'#4a2148')
+    label(swapped?'NEXT':'SWAP',538,39,25,'#4a2148')
     rect(495,155,85,417,'#442944',32)
     rect(498,158,79,409,'#fff6cd',29)
     for (let i=0;i<sizes.length;i++) {
@@ -217,13 +236,22 @@ export default function bloom({ c, rect, dot, sky, label, keys, effect, status, 
   function draw() {
     garden()
     for (let x=left;x<right-6;x+=15) rect(x,line,8,4,danger?'#fb2051':'#c88c65')
-    if (wait<=0) {
-      for (let y=100;y<floor;y+=14) dot(aimX,y,2.5,'#663c6e50')
-      fruit(aimX,55,sizes[current],current)
+    const target=queued??aimX
+    for (let y=100;y<floor;y+=14) dot(target,y,2.5,'#663c6e60')
+    c.globalAlpha=wait>0?.55:1
+    fruit(target,55,sizes[current],current)
+    c.globalAlpha=1
+    for (const a of pile) {
+      if (a.tier===sizes.length-1) {
+        dot(a.x,a.y,a.r+6,'#ffe27eb0')
+        c.globalAlpha=Math.min(1,(.85-a.age)*5)
+      }
+      fruit(a.x,a.y,a.r,a.tier)
+      c.globalAlpha=1
     }
-    for (const a of pile) fruit(a.x,a.y,a.r,a.tier)
     fruit(538,97,Math.min(sizes[next],32),next)
-    if (danger) rect(left,96,(right-left)*danger,9,'#ff315d')
+    if (danger) rect(left,96,(right-left)*Math.min(1,danger/1.8),9,'#ff315d')
+    if (swapped) rect(506,132,65,5,'#ffb470',2)
     for (const b of bursts) {
       c.globalAlpha = 1-b.t/.6
       for (let i=0;i<9;i++) {
@@ -233,8 +261,19 @@ export default function bloom({ c, rect, dot, sky, label, keys, effect, status, 
       label('+'+b.gain,b.x,b.y-b.r-80*b.t,34,'#5b226a')
     }
   }
-  return { update, draw, aim, tap:drop, key(k) {
+  function key(k) {
+    if (k==='ArrowUp') {
+      if (swapped || queued!==undefined) return effect?.('invalid')
+      ;[current,next]=[next,current]
+      swapped=true
+      aim(aimX)
+      effect?.('pawn')
+    }
     if (k===' ' || k==='Enter') drop()
     if (k==='ArrowLeft' || k==='ArrowRight') aim(aimX+(k==='ArrowLeft'?-10:10))
-  }}
+  }
+  return {update,draw,key,
+    aim(x,y) { if (x<487 || y>155) aim(x) },
+    tap(x,y) { if (x>=487 && y<=155) key('ArrowUp'); else drop(x) },
+    controls:{ ArrowLeft:'←', ArrowUp:'Swap', ' ':'Drop', ArrowRight:'→' }}
 }

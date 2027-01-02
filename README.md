@@ -1,6 +1,6 @@
 # Pocket Orbit
 
-[Play the arcade](https://beingmartinbmc.github.io/pocket-orbit/) · 26 free browser games, no accounts or ads.
+[Play the arcade](https://beingmartinbmc.github.io/pocket-orbit/) · 31 free browser games, no accounts or ads.
 
 ![Starbreak arcade artwork](assets/hero.webp)
 
@@ -9,6 +9,22 @@
 Open a game online, or choose **Play offline → Save all games**. Wait for **Ready offline** next to each game you want. If installing the app, open the installed version while connected and check its saved games there. Some browsers keep separate storage for installed apps.
 
 Switch to airplane mode, close the tab and reopen the arcade in the same browser to check your setup. Games, personal bests and favorites stay on that device. Browser cleanup, storage pressure or a private session can remove local data. Reopening starts a fresh round.
+
+## Swipe runners
+
+[Metro Dash](https://beingmartinbmc.github.io/pocket-orbit/#metro) takes place on three elevated train tracks. Swipe sideways to switch lanes, up to jump and down to roll or dive. Follow the coin trails to shields and magnets.
+
+[Relic Rush](https://beingmartinbmc.github.io/pocket-orbit/#relic) sends you across broken bridges and around jungle bends. Swipe up to jump, down to slide and sideways to turn. At forks, turn left for a missing heart or right for five gems.
+
+Both games also work with the arrow keys.
+
+## Chinese games
+
+Choose **Chinese** in the arcade to find these three games. Both board games support a local computer opponent and two players sharing a screen.
+
+- [Chinese Chess · 象棋](https://beingmartinbmc.github.io/pocket-orbit/#xiangqi) uses [Xiangqi piece movement](https://www.xiangqi.com/help/pieces-and-moves). Select a piece to see its legal moves. This version simplifies repetition by drawing on the third occurrence of a position.
+- [Five in a Row · 五子棋](https://beingmartinbmc.github.io/pocket-orbit/#gomoku) uses a 15×15 board. Place stones on the intersections and line up five or more in any direction to win.
+- [Tile Connect · 连连看](https://beingmartinbmc.github.io/pocket-orbit/#connect) lets you link identical tiles with up to two turns, including paths around the board. Tap Hint to reveal a pair. Later boards shift tiles after each match.
 
 ## Acorn Siege and Puffwing
 
@@ -26,9 +42,9 @@ Select **’90s** in the arcade to find 16 original games inspired by the era. A
 | Turbo Karts | Time boosts and beat three rivals over two laps. |
 | Bubble Cove | Bank shots off walls and clear the reef in 35 shots. |
 | Jungle Blitz | Jump barriers and shoot drones on the way to the relay. |
-| Six Hit | Chase 24 runs off 12 balls with three wickets. |
+| Six Hit | Swipe sideways to drive, up to loft and down to block. Win a two-over chase to unlock the next match. Tap Mode for unlimited nets practice. |
 | Fuse Frenzy | Bomb crates and escape the blast to outlast three rivals. |
-| Gem Drop | Rotate falling gems to connect groups of four. |
+| Gem Drop | Rotate falling gems to connect groups of four. Clear 72 gems to open the next vault. |
 | Steel Patrol | Drive a tank through three waves of ambushes. |
 | Coil Quest | Use the gates, dodge ruins and eat 25 apples. |
 | Street Strikers | Dribble, tackle and shoot. First to three goals wins. |
@@ -37,17 +53,17 @@ Select **’90s** in the arcade to find 16 original games inspired by the era. A
 | Dirt Rivals | Jump rocks and land cleanly in a motocross race. |
 | Mine Camp | Flag mines and uncover the 71 safe squares. |
 | Sky Snap | Photograph flying ducks with six shots per round. |
-| Brick Pulse | Catch power-ups and clear the skyline of bricks. |
+| Brick Pulse | Catch power-ups and clear each grid to earn an extra ball and advance. |
 
 ## More games
 
 | Game | How to play |
 | --- | --- |
-| Fruit Bloom | Aim and drop matching fruit to grow a watermelon. |
-| Switchback | Switch lanes, collect tokens and finish the coastal race. |
+| Fruit Bloom | Drag and release to drop fruit. Tap the preview to swap once per drop. Chain merges and keep playing after each watermelon harvest. |
+| Switchback | Switch lanes, collect tokens and pass checkpoints every 3 km. |
 | Foxbound | Find shields in star blocks, stomp slimes and wasps, and reach the flag in three worlds. |
-| Sugar Spark | Swap adjacent sweets to trigger cascades in 24 moves. |
-| Starbreak | Steer through five waves of aliens and UFOs. |
+| Sugar Spark | Swap the two center powers to start a combo. Match four to make a stripe, a T or L for a wrapped blast, or five in a line for a rainbow. Beat each target in 24 moves. |
+| Starbreak | Fly through endless alien waves and recover a shield every five waves. |
 | Stadium Stars | Choose from 12 track and field events, earn medals and beat your personal records. |
 | Ludo | Race four pawns home against the computer or a friend. |
 | Chess | Play the computer or pass the board between two players. |
@@ -85,7 +101,7 @@ npm run test:offline
 npm run test:offline -- --webkit
 ```
 
-The browser test runs in Chromium and WebKit. It checks audio routing and mute controls, caches one game, reopens it offline, checks an unsaved game, then saves and launches all 26 games with networking disabled. Playwright is a development dependency only.
+The browser test runs in Chromium and WebKit. It checks audio routing and mute controls, caches one game, reopens it offline, checks an unsaved game, then saves and launches all 31 games with networking disabled. Playwright is a development dependency only.
 
 ## Deployment
 

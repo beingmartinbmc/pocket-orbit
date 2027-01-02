@@ -16,9 +16,9 @@ export default function gems({rect, dot, sky, label, sprite, score, effect, stat
   cells[rows-2]=[0,2,-1,-1,-1,-1,3,0]
   cells[rows-1]=[0,1,1,-1,-1,2,2,3]
   let shape = roll(), next = roll(), col = 3, row = 0, elapsed = 0, fall = 0
-  let points = 0, cleared = 0, combo = 0, flash = 0, burst = []
+  let level=1, points = 0, cleared = 0, combo = 0, flash = 0, burst = []
   function report() {
-    status(points+' points · '+Math.min(72,cleared)+'/72 gems'+(combo>1?' · ×'+combo:''))
+    status('Vault '+level+' · '+points+' pts · '+Math.min(72,cleared)+'/72 gems'+(combo>1?' · ×'+combo:''))
   }
   report()
   function fits(x,y,form=shape) {
@@ -59,7 +59,13 @@ export default function gems({rect, dot, sky, label, sprite, score, effect, stat
       report()
       return
     }
-    if (cleared>=72) { effect('power'); return end('Vault unlocked · '+points,points) }
+    if (cleared>=72) {
+      level++
+      cleared-=72
+      for (const line of cells) line.fill(-1)
+      effect('power')
+      report()
+    }
     shape=next
     next=roll()
     col=3
@@ -105,7 +111,7 @@ export default function gems({rect, dot, sky, label, sprite, score, effect, stat
         burst=[]
         collapse()
       }
-    } else if ((fall+=dt)>.84-Math.min(cleared,72)*.006) {
+    } else if ((fall+=dt)>.84-Math.min(level-1,6)*.04-Math.min(cleared,72)*.006) {
       fall=0
       if (fits(col,row+1)) row++
       else place()
@@ -159,7 +165,7 @@ export default function gems({rect, dot, sky, label, sprite, score, effect, stat
     const half=next.some(p=>p[1])?19:0
     for (const [x,y,t] of next) tile(501+(x-next.length/2)*38+half,122+y*38-half,t,35)
     rect(422,228,158,157,'#180f37',13)
-    label('GEMS',501,257,27,'#d5beff')
+    label('VAULT '+level,501,257,27,'#d5beff')
     label(Math.min(72,cleared)+' / 72',501,308,43,'#fff6ae')
     rect(437,345,128,15,'#47326a',6)
     if (cleared) rect(437,345,128*Math.min(1,cleared/72),15,'#72ecab',6)

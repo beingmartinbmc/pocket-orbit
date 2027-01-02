@@ -7,71 +7,105 @@ const pads = [
 const crowd=['#ce518c','#ffe185','#f6f8ff','#64c7f3','#684697']
 const speeds=[1.65,1.52,1.72,1.34,1.55,1.28,1.57,1.32,1.42,1.19,1.62,1.16]
 const zone=444
-export default function six({c,rect,dot,sky,sprite,label,status,effect,end}) {
-  let runs=0, wickets=0, balls=0, clock=0, age=0, swing=0, played=false
+export default function six({c,rect,dot,sky,sprite,label,status,effect,end,read,write}) {
+  const match=read?.('six-match',1) || 1
+  const target=Math.min(48,24+2*(match-1))
+  const history=[]
+  let practice=false, runs=0, wickets=0, balls=0, clock=0, age=0, swing=0, stroke=''
   let pause=0, result='', earned=0, ballX=93, ballY=330, vx=0, vy=0
-  const left=()=>Math.max(0,24-runs)
-  const report = () => status(runs+'/'+wickets+' · Need '+left()+' off '+(12-balls)+' balls')
+  const left=()=>Math.max(0,target-runs)
+  function report() {
+    status(practice?'Nets · '+runs+' runs off '+balls+' balls · '+wickets+' outs':
+      'Match '+match+' · '+runs+'/'+wickets+' · Need '+left()+' off '+(12-balls))
+  }
   report()
+
+  function deliver() {
+    age=swing=pause=0
+    ballX=93
+    ballY=330
+    stroke=''
+  }
   function resolve(points) {
     balls++
     earned=points
-    runs+=points
-    pause=1.19
-    if (points) {
-      result=points===6?'SIX!':points===4?'FOUR!':points===2?'2 RUNS':'SINGLE'
-      vx=-245-points*48
-      vy=-120-points*80
-      effect('stomp')
+    history.push(points<0?'W':points)
+    if (history.length>6) history.shift()
+    pause=practice?.83:1.19
+    if (points>=0) {
+      runs+=points
+      if (!practice && !left()) write?.('six-match',match+1)
+      result=['BLOCK','SINGLE','2 RUNS','','FOUR!','','SIX!'][points]
+      vx=-96-points*78
+      vy=stroke==='drive'?-145:-100-points*84
+      effect('bat')
       if (points>=4) effect('cheer')
     } else {
       wickets++
-      result=played?'TOO EARLY!':'BOWLED!'
+      result=stroke?'TOO EARLY!':'BOWLED!'
+      ballX=540
       effect('hurt')
     }
+    report()
   }
-  function hit() {
-    if (pause || played) return
-    played=true
-    swing=.41
+  function hit(type) {
+    if (pause || swing>0) return
+    stroke=type
+    swing=.31
     effect('throw')
     const error=Math.abs(ballX-zone)
-    if(error<=46) resolve(error<12?6:error<24?4:error<35?2:1)
+    // The aggressive stroke has a narrow sweet spot, a straight bat buys time.
+    if (type==='block' && error<=84) resolve(error<25?1:0)
+    else if (type==='drive' && error<=64) resolve(error<23?4:error<43?2:1)
+    else if (error<=46) resolve(error<13?6:error<25?4:error<36?2:1)
+  }
+  function key(k) {
+    if (k==='Enter') {
+      if (!practice && !left()) return
+      practice=!practice
+      runs=wickets=balls=history.length=0
+      deliver()
+      report()
+      effect('on')
+    } else if (k===' ' || k==='ArrowUp') hit('loft')
+    else if (k==='ArrowDown') hit('block')
+    else if (k==='ArrowRight' || k==='ArrowLeft') hit('drive')
   }
   function update(dt) {
     clock+=dt
     swing=Math.max(0,swing-dt)
     if (pause>0) {
       pause=Math.max(0,pause-dt)
-      if (earned) {
+      if (earned>=0) {
         ballX+=vx*dt
         ballY+=vy*dt
-        vy+=540*dt
-        if (ballY>441) {ballY=441;vy*=-.55}
+        vy+=620*dt
+        if (ballY>441) {ballY=441;vy*=-.44}
       }
-      if (pause<=0) {
-        if(!left() || wickets===3 || balls===12) {
-          effect(!left()?'cheer':'hurt')
-          return end((!left()?'Chase won!':wickets===3?'All out':'Overs up')+' · '+runs+'/'+wickets,runs)
+      if (!pause) {
+        if (!practice && (!left() || wickets===3 || balls===12)) {
+          if (!left()) {
+            effect('cheer')
+            return end('Chase won! · '+runs+'/'+wickets,runs,'Next match')
+          }
+          return end((wickets===3?'All out':'Overs up')+' · '+runs+'/'+wickets,runs,'Retry match')
         }
-        age=0
-        played=false
-        ballX=93
-        ballY=330
+        deliver()
       }
     } else {
-      const duration=speeds[balls]
+      const delivery=(balls+(practice?0:(match-1)*5))%speeds.length
+      const duration=speeds[delivery]-(practice?0:Math.min(.15,(match-1)*.018))
       const t=(age+=dt)/duration
+      const bounce=.54+delivery%5*.045
       ballX=93+(zone-93)*t
-      if (t<.63) ballY=330+110*(t/.63)**2
+      if (t<bounce) ballY=330+110*(t/bounce)**2
       else {
-        if(t-dt/duration<.63) effect('drop')
-        const a=t-.63
-        ballY=440-227*a+300*a*a
+        if(t-dt/duration<bounce) effect('drop')
+        const a=t-bounce
+        ballY=440-(183+delivery%3*36)*a+236*a*a
       }
-      if (ballX>zone+46) resolve(0)
+      if (ballX>zone+58) resolve(-1)
     }
-    report()
   }
   function ground() {
     sky('#144585','#fd8291','#ffd08d')
@@ -107,6 +141,7 @@ export default function six({c,rect,dot,sky,sprite,label,status,effect,end}) {
     for(let i=0;i<35;i++) rect(i*17,414+((i*47)%82),11,3,'#d99062')
     rect(106,410,4,90,'white')
     rect(478,410,4,90,'white')
+    rect(zone-64,411,122,88,'#53ddad42')
     rect(zone-46,411,92,88,'#23e9907d')
     rect(zone-12,411,24,88,'#bdfa8d9e')
     rect(zone-2,411,4,88,'#fffebd')
@@ -126,8 +161,9 @@ export default function six({c,rect,dot,sky,sprite,label,status,effect,end}) {
     sprite(pads,{k:'#181e43',s:'#b65b3b',h:'#fdb66b',a:dark,b:dark,t:color,w:'#fff6e3'},0,-76,4)
     if(batsman) {
       c.translate(-18,-65)
-      const progress=1-swing/.41
-      const angle=swing?2.15*Math.sin(Math.PI*progress)-.95:-.95
+      const progress=1-swing/.31
+      const follow=stroke==='loft'?2.36:stroke==='drive'?1.54:.73
+      const angle=swing?.52+follow*Math.sin(Math.PI*progress)-progress*.85:-.33
       c.rotate(angle)
       rect(-4,-7,8,34,'#a93838')
       rect(-10,20,20,68,'#763f33')
@@ -135,39 +171,48 @@ export default function six({c,rect,dot,sky,sprite,label,status,effect,end}) {
       rect(-6,28,12,9,dark)
       rect(-7,-4,15,12,'#fff')
     } else {
-      rect(-19,-72,30,9,'#c7714a')
-      rect(-24,-79,10,14,'#fff')
+      c.translate(-10,-69)
+      c.rotate(age<.3?-.58-7*age:pause?-.3:-2.68)
+      rect(-6,-40,13,45,'#c7714a',5)
+      rect(-6,-31,13,9,'#fff')
     }
     c.restore()
   }
   function draw() {
     ground()
-    const knocked=pause>0&&!earned
+    const knocked=pause>0 && earned<0
     for(let i=0;i<3;i++) {
       const d=knocked?(1.19-pause)*i*18:0
       rect(541+i*9+d,367+d,5,90-d,'#5a3641')
       rect(541+i*9+d,367+d,3,90-d,'#fff7d6')
     }
     if(!knocked)rect(538,364,29,5,'#fff6d3')
-    cricketer(63,444,false)
+    cricketer(pause?55:63+Math.min(1,age/.25)*10,444,false)
     cricketer(492,455,true)
-    for(let i=3;i>=0;i--) dot(ballX-i*(pause&&earned?-10:8),ballY,i?8-i:10,i?'#ed314c73':'#96132f')
+    for(let i=3;i>=0;i--) dot(ballX-i*(pause&&earned>=0?-10:8),ballY,i?8-i:10,i?'#ed314c73':'#96132f')
     dot(ballX,ballY-2,8,'#fa2841')
     rect(ballX-6,ballY-5,12,3,'#fff8ca')
     rect(16,14,568,53,'#1d2049ed',10)
-    label(runs+' / '+wickets,88,41,35,'#a7ff6b')
-    label('TARGET  24',296,42,28)
-    label((12-balls)+' BALLS',496,42,28)
-    rect(42,531,516,48,'#172041ef',9)
-    label('SWING',119,555,29,'#ffe07d')
-    rect(190,550,333,10,'#52607a')
-    rect(431,544,86,22,'#35c484')
-    rect(463,544,22,22,'#d4ff63')
-    if (!pause) rect(190+(ballX-93)*.81,538,5,33,'white')
+    label(runs+' / '+wickets,88,41,34,'#a7ff6b')
+    label(practice?'NETS':'TARGET  '+target,296,42,28)
+    label((practice?balls:12-balls)+' BALLS',496,42,28)
+    for (let i=0;i<6;i++) {
+      const n=history[i], x=200+i*40
+      dot(x,93,18,'#201c42dd')
+      if (n!==undefined) label(n,x,94,26,n==='W'?'#ff8296':n>=4?'#c7ff71':'white')
+    }
+    rect(24,526,552,58,'#172041ef',9)
+    label(pause?stroke.toUpperCase()||'MISS':swing?'EARLY':'TIMING',108,557,27,'#ffe07d')
+    rect(190,550,342,10,'#52607a')
+    rect(422,544,101,22,'#178f85')
+    rect(437,544,75,22,'#35c484')
+    rect(464,544,21,22,'#d4ff63')
+    if (!pause) rect(188+(ballX-93)*.81,538,5,33,'white')
     if(pause) {
       rect(151,195,298,73,'#171945ee',10)
-      label(result,300,233,48,earned?'#e0ff64':'#ff8174')
+      label(result,300,233,48,earned>=0?'#e0ff64':'#ff8174')
     }
   }
-  return {draw,update,key:k=>{if(k===' ')hit()},tap:hit,controls:{' ':'Swing'}}
+  return {draw,update,key,swipe:key,instantSwipe:true,tap:()=>hit('loft'),
+    controls:{ArrowLeft:'Drive',' ':'Loft',ArrowDown:'Block',Enter:'Mode'}}
 }

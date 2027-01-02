@@ -19,7 +19,7 @@ function play(create) {
   })
 }
 
-test('Gem Drop settles pieces, clears clusters and unlocks the vault', t=>{
+test('Gem Drop clears clusters and carries points into the next vault', t=>{
   t.mock.method(Math,'random',()=>0)
   const g=play(gems)
   g.key(' ')
@@ -28,7 +28,8 @@ test('Gem Drop settles pieces, clears clusters and unlocks the vault', t=>{
   g.tick(.3)
   assert.equal(g.points,60)
   for (let i=0;i<26 && !g.result;i++) { g.key(' '); g.tick(.3) }
-  assert.match(g.result,/Vault unlocked/)
+  assert.equal(g.result,undefined)
+  assert.match(g.status,/Vault 2/)
   assert.ok(g.points>=720)
 })
 

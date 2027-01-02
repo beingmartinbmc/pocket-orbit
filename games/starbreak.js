@@ -66,11 +66,16 @@ export default function starbreak({c,rect,dot,sky,sprite,label,keys,effect,statu
   const stars=Array.from({length:145},()=>[Math.random()*640,Math.random()*600,1+Math.floor(Math.random()*3)])
   let enemies=[], lasers=[], plasma=[], sparks=[], blasts=[]
   function nextWave() {
+    if (wave && wave%5===0) {
+      lives=Math.min(3,lives+1)
+      shields=2
+      effect?.('power')
+    }
     wave++
     fire=0
     counter=1.1
     const rows=wave<3?2:3
-    const cols=wave===1?5:6
+    const cols=wave===1 || wave>5 && wave%3===1?5:6
     for (let row=0;row<rows;row++) {
       for (let col=0;col<cols;col++) {
         const ufo=row===0 && (col+wave)%2===0
@@ -91,7 +96,7 @@ export default function starbreak({c,rect,dot,sky,sprite,label,keys,effect,statu
   let lastX=x, lastY=y, lastPass=0
   function aim(px,py) {
     x=clamp(px,33,567)
-    y=clamp(py-36,331,554)
+    y=clamp(py-36,275,561)
   }
   function update(dt) {
     time+=dt
@@ -99,7 +104,7 @@ export default function starbreak({c,rect,dot,sky,sprite,label,keys,effect,statu
     fire-=dt
     counter-=dt
     x=clamp(x+dt*380*(keys.has('ArrowRight')-keys.has('ArrowLeft')),33,567)
-    y=clamp(y+dt*380*(keys.has('ArrowDown')-keys.has('ArrowUp')),331,554)
+    y=clamp(y+dt*380*(keys.has('ArrowDown')-keys.has('ArrowUp')),275,561)
     if (time-lastPass>.48 && Math.hypot(x-lastX,y-lastY)>115) {
       effect?.('pass')
       lastX=x
@@ -117,12 +122,11 @@ export default function starbreak({c,rect,dot,sky,sprite,label,keys,effect,statu
     if (!enemies.length) {
       delay-=dt
       if (delay>0) return
-      if (wave===5) return end('Orbit secured! · '+points,points)
       nextWave()
     }
     for (const e of enemies) {
       e.hit-=dt
-      e.x=e.base+56*sin(time*(.95+.15*wave)+e.row)
+      e.x=e.base+56*sin(time*(.95+.15*Math.min(wave,9))+e.row)
       e.y=e.height+12*sin(time*2+e.base)
     }
     if (fire<=0) {
@@ -136,7 +140,7 @@ export default function starbreak({c,rect,dot,sky,sprite,label,keys,effect,statu
       for (const bias of e.ufo?[-55,0,55]:[0]) {
         plasma.push({x:e.x,y:e.y+18,vx:vx+bias})
       }
-      counter=.99-wave*.12
+      counter=Math.max(.32,.99-wave*.12)
     }
     for (const shot of lasers) {
       shot.y-=dt*590
@@ -162,7 +166,7 @@ export default function starbreak({c,rect,dot,sky,sprite,label,keys,effect,statu
     }
     for (const p of plasma) {
       p.x+=dt*p.vx
-      p.y+=dt*(155+wave*23)
+      p.y+=dt*(155+Math.min(wave,8)*23)
       if (shields<=0 && Math.abs(x-p.x)<19 && Math.abs(y-p.y)<20) {
         shields=1.6
         p.y=620
@@ -299,7 +303,7 @@ export default function starbreak({c,rect,dot,sky,sprite,label,keys,effect,statu
     }
     rect(0,0,600,44,'#090920ef')
     rect(0,43,600,1,'#4f468e')
-    label('WAVE '+wave+' / 5',80,23,26,'#c4fa5c')
+    label('WAVE '+wave,80,23,26,'#c4fa5c')
     label(points.toString().padStart(6,'0'),300,23,31)
     for (let i=0;i<3;i++) {
       const px=474+i*35
@@ -313,7 +317,7 @@ export default function starbreak({c,rect,dot,sky,sprite,label,keys,effect,statu
       rect(139,262,322,70,'#0b0929de',12)
       label('WAVE CLEAR',300,300,48,'#c4fa5c')
     }
-    status('Wave '+wave+' of 5 · '+points+' points · '+(lives===1?'1 shield':lives+' shields'))
+    status('Wave '+wave+' · '+points+' points · '+(lives===1?'1 shield':lives+' shields'))
   }
-  return {update,draw,aim,controls:{ArrowLeft:'←',ArrowRight:'→'}}
+  return {update,draw,aim,controls:{ArrowLeft:'←',ArrowUp:'↑',ArrowDown:'↓',ArrowRight:'→'}}
 }

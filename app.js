@@ -75,7 +75,7 @@ renderSound()
 const byId = id => games.find(g => g.id === id)
 const favorites = new Set(read('favorites', []))
 let category = 'All', featured = 0
-const highlights = ['acorn', 'puffwing', 'starbreak', 'mecha', 'karts', 'cove', 'meet', 'hop', 'switchback']
+const highlights = ['metro', 'relic', 'starbreak', 'acorn', 'puffwing', 'mecha', 'karts', 'cove', 'hop']
 function heart(button, game) {
   button.innerHTML = icon('heart')
   button.dataset.game = game.id
@@ -111,7 +111,7 @@ $('#prev').onclick = () => feature(featured - 1)
 $('#next').onclick = () => feature(featured + 1)
 feature(0)
 
-for (const genre of ['All', '’90s', 'Action', 'Sports', 'Racing', 'Puzzle', 'Board']) {
+for (const genre of ['All', '’90s', 'Chinese', 'Action', 'Sports', 'Racing', 'Puzzle', 'Board']) {
   const button = document.createElement('button')
   button.textContent = genre
   button.onclick = () => { category = genre; renderCards() }
@@ -120,12 +120,13 @@ for (const genre of ['All', '’90s', 'Action', 'Sports', 'Racing', 'Puzzle', 'B
 function renderCards() {
   const fav = location.hash === '#favorites'
   $('#hero').hidden = fav
-  $('#heading').textContent = fav ? 'Favorites' : category === '’90s' ? '’90s arcade' : 'All games'
+  $('#heading').textContent = fav ? 'Favorites' : category === '’90s' ? '’90s arcade' : category === 'Chinese' ? 'Chinese games' : 'All games'
   for (const button of $('#filters').children) button.setAttribute('aria-pressed', button.textContent === category)
   $('#cards').replaceChildren()
   for (const game of games) {
     if (fav && !favorites.has(game.id)) continue
-    if (category === '’90s' ? !game.retro : category !== 'All' && game.genre !== category) continue
+    if (category === '’90s' && !game.retro || category === 'Chinese' && !game.chinese) continue
+    if (!['All','’90s','Chinese'].includes(category) && game.genre !== category) continue
     const card = document.createElement('article')
     card.innerHTML = '<a href="#' + game.id + '"><img alt="" src="assets/' + game.id +
       '.webp"><div class="meta"><div><b>' + game.name + '</b><small>' + game.type +

@@ -5,7 +5,7 @@ export function mount(game, create, { $, audio, read, write }) {
   canvas.setAttribute('aria-label', game.name + ' game board')
   const events = new AbortController()
   const on = (target, name, fn) => target.addEventListener(name, fn, { signal: events.signal })
-  const keys = new Set()
+  const keys = new Set(), fresh = new Map()
   const record = 'best-' + game.id
   let solo = game.genre === 'Board', botTimer
   $('#modes').hidden = !solo
@@ -66,6 +66,7 @@ export function mount(game, create, { $, audio, read, write }) {
     cancelAnimationFrame(frame)
     if (mode !== 'ended') audio.release()
     keys.clear()
+    fresh.clear()
     gesture = null
     phase = mode
     $('#overlay').hidden = false
@@ -74,10 +75,10 @@ export function mount(game, create, { $, audio, read, write }) {
     $('#pause').disabled = true
     $('#start').focus({ preventScroll: true })
   }
-  function end(text, points) {
+  function end(text, points, action = 'Play again') {
     if (points !== undefined) score(points)
     audio.motorOff()
-    show('ended', text, 'Play again')
+    show('ended', text, action)
   }
   const api = { c, rect, dot, label, sky, sprite, keys, effect:audio.effect, motor:audio.motor, status, score, end, read, write }
   function draw() {
@@ -98,9 +99,17 @@ export function mount(game, create, { $, audio, read, write }) {
   }
   function tick(t) {
     if (phase !== 'running') return
-    const dt = Math.max(0, Math.min((t - last) / 1000, .04))
+    // Slow frames still advance the game clock. Keep each collision step under
+    // 40 ms and cap catch-up at 100 ms so a long stall cannot skip a hazard.
+    const elapsed = Math.max(0, Math.min((t - last) / 1000, .1))
     last = t
-    state.update(dt)
+    const steps = Math.ceil(elapsed / .04)
+    for (let i=0; i<steps && phase==='running'; i++) {
+      state.update(elapsed/steps)
+      // A short tap can begin and end between frames. Let movement see it once.
+      for (const [k,held] of fresh) if (!held) keys.delete(k)
+      fresh.clear()
+    }
     draw()
     if (phase === 'running') frame = requestAnimationFrame(tick)
   }
@@ -121,6 +130,7 @@ export function mount(game, create, { $, audio, read, write }) {
     audio.stop()
     cancelAnimationFrame(frame)
     keys.clear()
+    fresh.clear()
     gesture = null
     phase = 'loading'
     $('#solo').setAttribute('aria-pressed', solo)
@@ -156,21 +166,28 @@ export function mount(game, create, { $, audio, read, write }) {
   function press(key) {
     if (phase !== 'running') return
     if (solo && state.botTurn?.()) return
+    if (state.update) fresh.set(key,true)
     keys.add(key)
     state.key?.(key)
     if (!state.update) draw()
+  }
+  function release(key) {
+    if (fresh.has(key)) fresh.set(key,false)
+    else keys.delete(key)
   }
   reset(true)
   for (const [key, text] of Object.entries(state.controls || {})) {
     const b = document.createElement('button')
     b.textContent = text
-    b.setAttribute('aria-label', key === ' ' ? text : key)
+    b.setAttribute('aria-label', /[a-z]/i.test(text) ? text : key)
     b.onpointerdown = event => {
+      event.preventDefault()
+      canvas.focus({ preventScroll:true })
       b.setPointerCapture(event.pointerId)
       press(key)
     }
-    b.onlostpointercapture = () => keys.delete(key)
-    b.onclick = event => { if (!event.detail) { press(key); keys.delete(key) } }
+    b.onlostpointercapture = () => release(key)
+    b.onclick = event => { if (!event.detail) { press(key); release(key) } }
     $('#controls').append(b)
   }
   on(window, 'keydown', e => {
@@ -185,8 +202,8 @@ export function mount(game, create, { $, audio, read, write }) {
     e.preventDefault()
     if (!e.repeat) press(e.key)
   })
-  on(window, 'keyup', e => keys.delete(e.key))
-  on(window, 'blur', () => { keys.clear(); if (game.live) pause() })
+  on(window, 'keyup', e => release(e.key))
+  on(window, 'blur', () => { keys.clear(); fresh.clear(); if (game.live) pause() })
   on(document, 'visibilitychange', () => { if (document.hidden && state.update) pause() })
   function point(event) {
     const bounds = canvas.getBoundingClientRect()
@@ -200,17 +217,26 @@ export function mount(game, create, { $, audio, read, write }) {
     gesture = point(e)
     state.aim?.(...gesture)
   })
+  function swipe(x,y) {
+    const dx=x-gesture[0], dy=y-gesture[1]
+    if (!state.swipe || Math.max(Math.abs(dx),Math.abs(dy))<24) return false
+    const dir = Math.abs(dx)>Math.abs(dy) ? (dx<0?'Left':'Right') : (dy<0?'Up':'Down')
+    state.swipe('Arrow'+dir, ...gesture)
+    gesture = null
+    return true
+  }
   on(canvas, 'pointermove', e => {
-    if (e.isPrimary && gesture) state.aim?.(...point(e))
+    if (!e.isPrimary || !gesture) return
+    const [x,y] = point(e)
+    // Runners need the action as soon as the thumb moves, even before lift-off.
+    if (state.instantSwipe && swipe(x,y)) return
+    state.aim?.(x,y)
   })
-  on(canvas, 'pointercancel', () => gesture = null)
+  on(canvas, 'pointercancel', e => { if (e.isPrimary) gesture = null })
   on(canvas, 'pointerup', e => {
     if (!gesture || !e.isPrimary || phase !== 'running' || (solo && state.botTurn?.())) return
-    const [x,y] = point(e), dx = x-gesture[0], dy = y-gesture[1]
-    if (state.swipe && Math.max(Math.abs(dx),Math.abs(dy)) > 24) {
-      const dir = Math.abs(dx)>Math.abs(dy) ? (dx<0?'Left':'Right') : (dy<0?'Up':'Down')
-      state.swipe('Arrow'+dir, ...gesture)
-    } else if (x>=0 && y>=0 && x<600 && y<600) state.tap?.(x,y)
+    const [x,y] = point(e)
+    if (!swipe(x,y) && x>=0 && y>=0 && x<600 && y<600) state.tap?.(x,y)
     gesture = null
     if (!state.update) draw()
   })
