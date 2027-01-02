@@ -7,6 +7,12 @@ const classics = ['mecha','jungle','patrol','fuse','dirt','karts','strikers','si
   'gems','cove','mines','brick','coil','cheese','snap','pinball']
 const ids = ['starbreak','chess','ludo','bloom','sugar','switchback','meet','hop','acorn','puffwing','metro','relic','xiangqi','gomoku','connect',...classics]
 
+async function pause(page) {
+  await page.tap('#pause')
+  // Touch delivery can finish before the browser dispatches the button click.
+  await page.getByRole('heading',{name:'Paused',exact:true}).waitFor({state:'visible'})
+}
+
 async function verify(browser) {
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
   // Observe samples at the real Web Audio output, even on a headless runner.
@@ -65,9 +71,8 @@ async function verify(browser) {
   await page.waitForSelector('#start')
   await page.tap('#start')
   assert.equal(await page.evaluate(() => window.routeAtStartup), 'playback')
-  await page.tap('#pause')
+  await pause(page)
   assert.equal(await page.evaluate(() => navigator.audioSession.type), 'auto')
-  assert.equal(await page.textContent('#message'),'Paused')
   await page.close()
   await context.setOffline(true)
   const fresh = await context.newPage()
@@ -200,8 +205,7 @@ async function verify(browser) {
         await tab.keyboard.press('ArrowRight')
       }
       await tab.waitForFunction(() => window.heardSound)
-      await tab.tap('#pause')
-      assert.equal(await tab.textContent('#message'),'Paused')
+      await pause(tab)
       await tab.waitForTimeout(260)
       assert.equal(await tab.evaluate(() => window.hasSound()),false,'pause stops sound')
       await tab.tap('#start')
