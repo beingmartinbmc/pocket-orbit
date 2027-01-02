@@ -167,6 +167,7 @@ async function verify(browser) {
         await tab.tap('#controls button:text-is("Mode")')
         assert.match(await tab.textContent('#status'),/Nets/)
         await swipe(390,335,-116,0)
+        await tab.waitForFunction(()=>document.querySelector('#status').textContent.includes(' off 1 ball'))
       } else if (id==='bloom') {
         await tap(538,97)
         await tap(170,220)
@@ -189,7 +190,10 @@ async function verify(browser) {
         assert.match(await tab.textContent('#status'), /100 m sprint/)
       } else if (id==='sugar') {
         await swipe(264,264,72,0)
-        await tab.waitForFunction(()=>document.querySelector('#status').textContent.includes('23 moves'))
+        // A blast starts before the pieces finish falling. Wait for the board to
+        // settle so the next tap is a separate gesture on mobile Chromium.
+        await tab.waitForFunction(()=>document.querySelector('#status').textContent.includes('23 moves · Blast!'))
+        await tab.waitForFunction(()=>/23 moves( · New board)?$|^Level 2 /.test(document.querySelector('#status').textContent))
       } else if (id==='switchback') {
         await tab.waitForFunction(() => window.hasSound?.())
         await tab.tap('#sound')
